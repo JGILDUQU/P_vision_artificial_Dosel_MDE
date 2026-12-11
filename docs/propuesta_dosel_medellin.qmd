@@ -1,0 +1,212 @@
+---
+title: "Detección del dosel arbóreo urbano en Medellín con visión por computador"
+subtitle: "Propuesta de proyecto y exploración del dataset"
+author: "Esteban Daza Palomino"
+date: "2026-10-25"
+lang: es
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    toc-title: "Contenido"
+    number-sections: true
+    embed-resources: true
+    theme: cosmo
+    fig-cap-location: bottom
+    smooth-scroll: true
+---
+
+::: {.callout-note appearance="minimal"}
+**Curso:** Visión por Computador — Maestría, Universidad Nacional de Colombia, sede Medellín.
+**Estado:** propuesta inicial para discusión con el profesor. Los datos ya fueron descargados y explorados; la metodología de visión se definirá después de la asesoría.
+:::
+
+# Idea en una frase
+
+Usar visión por computador sobre la **ortofoto 2024 de Medellín** para detectar automáticamente el **dosel arbóreo** (las copas de los árboles vistas desde arriba) en toda la ciudad, y con ese mapa identificar los barrios con déficit de arbolado donde sería prioritario sembrar.
+
+# Problema y motivación
+
+**Por qué el dosel.** No todo lo verde enfría la ciudad. Un potrero o una cancha de pasto se ven verdes, pero casi no dan sombra. El dosel es la parte de la vegetación que:
+
+- **da sombra** sobre vías, andenes y techos, reduciendo la temperatura de las superficies;
+- **enfría el aire** por evapotranspiración;
+- es la **métrica estándar** de planificación del arbolado urbano. Por ejemplo, la regla 3-30-300 propone un 30 % de cobertura de dosel en cada barrio.
+
+**Por qué hace falta la visión por computador.** Medellín cuenta con un inventario oficial de árboles (Sistema Árbol Urbano), pero:
+
+1. registra principalmente árboles en **espacio público**, no en patios ni predios privados;
+2. guarda **puntos** (la ubicación de cada árbol), no el **tamaño de la copa** ni la sombra que proyecta;
+3. no permite responder directamente **qué porcentaje de cada barrio está cubierto por árboles**.
+
+La ortofoto sí ve todos los árboles, públicos y privados. Lo que falta es un método que los reconozca automáticamente, píxel por píxel, en cientos de kilómetros cuadrados. Ese es el problema de visión por computador.
+
+# Pregunta y objetivos
+
+**Pregunta de investigación.** ¿Puede un modelo de visión por computador distinguir el dosel arbóreo de otras coberturas parecidas (pasto, jardineras, sombras, techos) en la ortofoto 2024 de Medellín mejor que un método clásico basado en índices de vegetación, y qué tan bien funciona en barrios con paisajes urbanos distintos?
+
+**Objetivo general.** Construir un mapa de cobertura de dosel arbóreo de la zona urbana de Medellín a partir de la ortofoto 2024.
+
+**Objetivos específicos.**
+
+1. Construir un dataset de imágenes aéreas de Medellín con etiquetas de dosel / no dosel.
+2. Establecer una línea base clásica de segmentación de vegetación.
+3. Desarrollar un modelo de visión por computador que separe el dosel de otras coberturas y compararlo con la línea base.
+4. Evaluar el modelo en barrios con paisajes urbanos contrastantes y validarlo con el inventario oficial de árboles.
+5. Generar el porcentaje de cobertura de dosel por zona como insumo para el análisis espacial posterior.
+
+# Área de estudio
+
+El área de estudio es el **municipio de Medellín**. Para el proyecto se trabajará sobre la **zona urbana** (16 comunas), donde se concentra el problema de arborización; los corregimientos rurales son mayoritariamente bosque y potrero.
+
+::: {layout-ncol=2}
+![Medellín en color natural (ortofoto 2024, 2 m por píxel).](figuras/ciudad_rgb.jpg){#fig-ciudad-rgb}
+
+![Medellín en falso color: la vegetación aparece en rojo gracias a la banda infrarroja.](figuras/ciudad_falso_color.jpg){#fig-ciudad-falso}
+:::
+
+![Índice de vegetación NDVI de Medellín. El núcleo urbano (rojo-naranja) contrasta con el entorno rural (verde). Dentro de la ciudad se distinguen islas verdes, como los cerros El Volador y Nutibara.](figuras/ciudad_ndvi.jpg){#fig-ciudad-ndvi width="90%"}
+
+En la @fig-ciudad-ndvi ya se observa que la vegetación **no se distribuye al azar**: las comunas del nororiente son las más pobres en verde, mientras que el suroriente y las laderas concentran más vegetación.
+
+# Datos
+
+## Ortofoto Medellín 2024 (dato principal)
+
+| Característica | Valor |
+|:---|:---|
+| Fuente | Distrito de Medellín – GeoMedellín |
+| Fecha de captura | 2 de noviembre de 2024 |
+| Resolución | 10 cm (el servicio la entrega con píxeles de 8 cm) |
+| Bandas | 4: rojo, verde, azul e **infrarrojo cercano (NIR)**, más una banda de transparencia |
+| Cobertura | Municipio de Medellín, unas 37.640 ha |
+| Sistema de referencia | EPSG:9377 (MAGNA-SIRGAS 2018 / Origen Nacional) |
+| Acceso | Servicio ArcGIS ImageServer (descarga por mosaicos con Python) |
+| Licencia | Abierta, CC BY-SA 4.0 (citar al Distrito de Medellín y GeoMedellín) |
+| Observación | Según su metadato, el IGAC aún revisa y valida el producto |
+
+: Ficha técnica de la ortofoto. {#tbl-ortofoto}
+
+**Ventaja frente a otras fuentes.** Toda la ciudad fue tomada en un mismo vuelo, con la misma cámara y condiciones similares de luz. Eso evita la heterogeneidad de fotos tomadas por distintas personas o en distintas fechas, y la resolución permite ver árboles individuales.
+
+### Verificación de la banda infrarroja
+
+El servicio entrega 5 bandas sin nombre. Para confirmar que la cuarta es infrarrojo cercano se analizó un mosaico de Laureles (@fig-verificacion):
+
+- en **falso color** los árboles aparecen rojo intenso, la firma típica del infrarrojo;
+- la banda 4 se correlaciona menos con el RGB (0.74–0.84) que las bandas RGB entre sí (0.92–0.98), es decir, aporta información distinta;
+- el **NDVI** resalta las copas y separa la vegetación de techos y vías.
+
+::: {#fig-verificacion layout-ncol=3}
+![Color natural](figuras/muestra_rgb.jpg)
+
+![Falso color (NIR-R-G)](figuras/muestra_falso_color.jpg)
+
+![NDVI](figuras/muestra_ndvi.jpg)
+
+Verificación de bandas en un mosaico de 160 × 160 m en Laureles (8 cm por píxel).
+:::
+
+## Muestras de cuatro barrios contrastantes
+
+Para mostrar la variedad del paisaje urbano se descargaron muestras de 320 × 320 m en cuatro barrios con características distintas:
+
+| Barrio | Paisaje urbano | Vegetación (NDVI > 0.29) |
+|:---|:---|:---|
+| El Poblado | Árboles grandes, edificios altos, jardines y piscinas | 43 % |
+| Laureles | Barrio plano y planificado, calles arborizadas | 29 % |
+| La Candelaria | Centro, muy construido, árboles aislados en vías y plazas | 11 % |
+| Popular | Ladera, construcción densa, muy poco arbolado | 7 % |
+
+: Porcentaje del área con vegetación en cada muestra. El umbral 0.29 es el obtenido con el método de Otsu para toda la ciudad (@sec-histograma). {#tbl-barrios}
+
+![Muestras de 320 × 320 m de cuatro barrios en color natural, falso color y NDVI (visualizadas a 32 cm por píxel).](figuras/barrios.jpg){#fig-barrios}
+
+El contraste es fuerte: **Popular tiene seis veces menos vegetación que El Poblado**. Estos porcentajes incluyen toda la vegetación (también pasto y jardineras), no solo el dosel. Separar ambas cosas es precisamente lo que debe aportar el modelo de visión.
+
+## Histograma del NDVI {#sec-histograma}
+
+::: {layout-ncol=2}
+![Toda la ciudad (2 m por píxel).](figuras/ciudad_hist_ndvi.png){#fig-hist-ciudad}
+
+![Mosaico de Laureles (8 cm por píxel).](figuras/muestra_hist_ndvi.png){#fig-hist-muestra}
+:::
+
+- A escala de ciudad (@fig-hist-ciudad) el histograma es **bimodal**: un pico cerca de 0.05 (superficies construidas) y otro cerca de 0.45 (vegetación). El **umbral de Otsu** entre ambos picos es **0.29**.
+- A escala de barrio (@fig-hist-muestra) aparece una tercera población, una cola entre −0.5 y −0.2 que corresponde a las **sombras**, muy visibles a 8 cm de resolución.
+- El pico aislado en NDVI = 1 son píxeles con valor 0 en la banda roja; es un artefacto que se debe filtrar.
+- El NDVI se calcula con valores digitales de 8 bits, no con reflectancia calibrada, por lo que sirve para comparar dentro de esta ortofoto pero no con NDVI de otras fuentes, como Sentinel-2.
+
+## Inventario de árboles (dato de apoyo)
+
+| Característica | Valor |
+|:---|:---|
+| Fuente | Sistema Árbol Urbano (SAU), GeoMedellín – datos abiertos |
+| Registros | 214.948 árboles (según el catálogo de metadatos) |
+| Formato | File Geodatabase, EPSG:9377 |
+| Atributos | Especie, nombre común, estado del árbol, intervenciones (podas), comuna, barrio, tipo de localización y fechas |
+| Lo que no tiene | Diámetro de copa ni altura |
+
+: Ficha del inventario de árboles. {#tbl-inventario}
+
+![Árboles del inventario (puntos verdes) sobre la ortofoto 2024 en el visor de GeoMedellín. El bosque del centro de la imagen casi no tiene registros, y varias manzanas residenciales tampoco.](figuras/inventario_puntos.jpg){#fig-inventario}
+
+En una muestra exploratoria de 1.000 registros exportados desde el visor, el **74 %** de los árboles está en zona pública, el **7 %** en zona privada y el **19 %** no tiene esta información; hay **254 especies** distintas. Junto con la @fig-inventario, esto confirma que el inventario cubre principalmente el arbolado público.
+
+**Uso en el proyecto.** El inventario **no sirve para entrenar** un modelo de segmentación, porque solo trae puntos y no la forma de las copas. Sí sirve para:
+
+- **validar** el modelo: qué porcentaje de los árboles registrados queda dentro de una copa detectada;
+- **cuantificar** cuánta cobertura arbórea real no aparece en el registro oficial.
+
+## Fuente auxiliar posible
+
+El **mapa global de altura del dosel de Meta y WRI** (1 m de resolución, disponible en Google Earth Engine) podría ayudar a separar árboles de pasto, ya que el pasto no tiene altura. Su error absoluto medio es de unos 2.8 m y usa imágenes de años anteriores a 2024.
+
+# Retos observados en los datos
+
+La exploración ya muestra los problemas que hacen interesante el proyecto desde visión por computador:
+
+1. **Pasto y jardineras contra árboles.** Tienen NDVI alto, igual que las copas. Un umbral sobre el NDVI no los distingue; hace falta información de textura, forma o tamaño.
+2. **Vegetación en sombra.** Los árboles que caen dentro de la sombra de un edificio quedan con NDVI bajo y se pierden con un umbral.
+3. **Bordes de las copas.** Aparecen halos en el contorno de algunas copas, que afectan su delimitación exacta.
+4. **Copas fusionadas.** Árboles vecinos forman una sola mancha continua; por eso la variable es la **cobertura de dosel** y no el conteo de árboles.
+5. **Volumen de datos.** A 8 cm la zona urbana ocupa decenas de GB. Será necesario definir una resolución de trabajo.
+6. **Variedad de paisajes.** Un modelo entrenado en un solo tipo de barrio puede fallar en otros (@fig-barrios).
+
+# Propuesta general
+
+```{mermaid}
+%%| fig-align: center
+flowchart LR
+  A[Ortofoto 2024<br/>R, G, B, NIR] --> B[Dataset de<br/>dosel / no dosel]
+  B --> C[Línea base clásica<br/>NDVI + Otsu]
+  B --> D[Modelo de visión<br/>por computador]
+  C --> E[Comparación<br/>y evaluación]
+  D --> E
+  F[Inventario<br/>Árbol Urbano] --> E
+  E --> G[Mapa de dosel<br/>de la ciudad]
+  G --> H[% de dosel por zona<br/>→ análisis espacial]
+```
+
+1. **Dataset.** Recortes de la ortofoto de varios barrios contrastantes, con etiquetas de dosel / no dosel.
+2. **Línea base clásica.** NDVI con umbral de Otsu.
+3. **Modelo de visión.** Un modelo que aprenda a separar el dosel del pasto y las sombras, comparado con la línea base.
+4. **Evaluación.** En barrios distintos y con el inventario oficial como validación externa.
+5. **Resultado.** Mapa de dosel y porcentaje de cobertura por zona.
+
+**Conexión con otros cursos.** El porcentaje de dosel por zona será la variable de un análisis de **Estadística Espacial** (variograma, kriging y relación con la temperatura superficial) para priorizar zonas de arborización. Esa parte no hace parte de este curso, pero la exploración ya anticipa estructura espacial: la vegetación se concentra en ciertas zonas y muestra una tendencia del centro hacia los bordes (@fig-ciudad-ndvi).
+
+# Preguntas para el profesor
+
+1. ¿Le parece adecuada la **segmentación del dosel arbóreo** como problema central del proyecto?
+2. ¿Qué **resolución de trabajo** recomienda: la nativa de 8 cm en algunos barrios o una menor (por ejemplo, 24–32 cm) para cubrir toda la ciudad?
+3. ¿Acepta **etiquetas semiautomáticas** (por ejemplo, NDVI combinado con el mapa de altura de Meta) o prefiere etiquetado manual?
+4. ¿Qué **alcance** espera: algunos barrios o toda la zona urbana?
+5. ¿Es válido usar el **inventario de árboles** solo como validación externa y no como dato de entrenamiento?
+
+# Fuentes
+
+- Distrito de Medellín – GeoMedellín. [Ortofoto Medellín noviembre 2024, GSD 10 cm (metadato)](https://www.medellin.gov.co/giscatalogacion/srv/api/records/c945a143-147a-4308-a32f-b98d2a9a2766). Licencia CC BY-SA 4.0.
+- Distrito de Medellín – GeoMedellín. [Servicio ImageServer Ortofoto_Medellin_2024](https://www.medellin.gov.co/servidormapas/rest/services/ServiciosImagen/Ortofoto_Medellin_2024/ImageServer).
+- Distrito de Medellín – GeoMedellín. [Árbol Urbano (metadato)](https://medellin.gov.co/giscatalogacion/srv/api/records/f4f709ab-8f15-4ba1-8263-5bc91019d21d). Licencia CC BY-SA 4.0.
+- Meta y World Resources Institute. [Mapa global de altura del dosel a 1 m](https://sustainability.atmeta.com/?p=5573).
