@@ -6,16 +6,17 @@ Guarda el mejor modelo por F1 en validación.
 Opcional: curva de aprendizaje (25%, 50%, 100% datos).
 """
 
-import csv
-import json
-import os
+import argparse
 import random
-from pathlib import Path
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
 
 if __package__:
-    from .rutas import ETIQUETAS, FIGURAS, MODELOS, RESULTADOS
+    from .rutas import DATA_ROOT, ETIQUETAS, FIGURAS, MODELOS, RESULTADOS
 else:
-    from rutas import ETIQUETAS, FIGURAS, MODELOS, RESULTADOS
+    from rutas import DATA_ROOT, ETIQUETAS, FIGURAS, MODELOS, RESULTADOS
 
 import numpy as np
 import pandas as pd
@@ -44,7 +45,7 @@ for f in ["recortes.csv", "puntos.csv", "etiquetas_Esteban.csv"]:
     if not (ETIQUETAS / f).exists():
         raise FileNotFoundError(
             f"No se encuentra {ETIQUETAS / f}. "
-            f"Verifica que la carpeta de datos esté en {BASE} "
+            f"Verifica que la carpeta de datos esté en {DATA_ROOT} "
             f"o define la variable de entorno PROYECTO_DATOS."
         )
 if not RECORTES_DIR.exists():
@@ -327,7 +328,7 @@ def curva_aprendizaje(recortes_ent, recortes_val, pts_df, mean, std, epochs=30):
 
 
 # ─── Main ───────────────────────────────────────────────────────────────
-def main():
+def main(curva_aprendizaje_opcional=False):
     # ─── Cargar datos ───────────────────────────────────────────────────
     print("[INFO] Cargando metadatos...")
     recortes_df = pd.read_csv(ETIQUETAS / "recortes.csv")
@@ -404,12 +405,12 @@ def main():
     plt.close()
     print(f"[INFO] Figura guardada: {FIGURAS / 'curva_entrenamiento.png'}")
 
-    # ─── Curva de aprendizaje (opcional) ────────────────────────────────
-    print("\n" + "="*60)
-    curva = curva_aprendizaje(recortes_ent, recortes_val, pts, mean, std, epochs=30)
-    curva_df = pd.DataFrame(curva)
-    curva_df.to_csv(RESULTADOS / "curva_aprendizaje.csv", index=False)
-    print(f"[INFO] Curva de aprendizaje guardada: {RESULTADOS / 'curva_aprendizaje.csv'}")
+    if curva_aprendizaje_opcional:
+        print("\n" + "="*60)
+        curva = curva_aprendizaje(recortes_ent, recortes_val, pts, mean, std, epochs=30)
+        curva_df = pd.DataFrame(curva)
+        curva_df.to_csv(RESULTADOS / "curva_aprendizaje.csv", index=False)
+        print(f"[INFO] Curva de aprendizaje guardada: {RESULTADOS / 'curva_aprendizaje.csv'}")
 
     # ─── Resumen final ──────────────────────────────────────────────────
     print("\n" + "="*60)
@@ -424,8 +425,11 @@ def main():
 
 
 if __name__ == "__main__":
-    # Importar matplotlib aquí para evitar problemas en entornos sin display
-    import matplotlib
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    main()
+    parser = argparse.ArgumentParser(description="Entrenamiento U-Net para detección de dosel.")
+    parser.add_argument(
+        "--curva-aprendizaje",
+        action="store_true",
+        help="Ejecuta además los tres entrenamientos de la curva de aprendizaje.",
+    )
+    args = parser.parse_args()
+    main(curva_aprendizaje_opcional=args.curva_aprendizaje)

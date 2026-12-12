@@ -8,12 +8,14 @@ Visión por Computador · Universidad Nacional de Colombia, Sede Medellín · 20
 
 ## Estado actual
 
-**Etapas 1 a 4: completas.** El dataset está descargado y verificado, y el etiquetado por puntos está terminado.
+**Completas:** etapas 1 y 2; el etiquetado de la etapa 4 tiene 4.600 puntos. La etapa 3 se generó, pero sus archivos no están completos en esta copia: falta `etiquetas/recortes.csv` y solo hay 89 de 184 GeoTIFF.
 
-**En curso:** etapa 5 (máscaras de prueba).  
-**Siguen:** etapas 6 y 7 en paralelo con la 5, luego 8, 9 y 10.
+**En curso:** etapa 5. Hay 11 de los 25 PNG de prueba y todavía no existe `etiquetas/mascaras/`.
+**Etapa 6:** el código ya calcula Otsu con los píxeles válidos de entrenamiento, pero falta ejecutarlo con los recortes completos; los resultados actuales son anteriores a este cambio.
+**Etapa 7:** existe un archivo de modelo, pero falta `resultados/entrenamiento.csv` para documentar y verificar el entrenamiento.
+**Pendientes:** implementar las etapas 8 y 9, y luego completar el informe de la etapa 10.
 
-**Dependencias.** Las etapas 6 y 7 no dependen de las máscaras y pueden empezar ya. La etapa 8 se hace primero con los puntos de prueba y se completa cuando estén las máscaras. La etapa 9 necesita el modelo de la etapa 7 y los mosaicos.
+**Dependencias.** Las etapas 6 y 7 no dependen de las máscaras, pero requieren recuperar los archivos faltantes de la etapa 3. La etapa 8 se hace primero con los puntos de prueba y se completa cuando estén las máscaras. La etapa 9 necesita el modelo de la etapa 7 y los mosaicos.
 
 Cada tarea terminada se marca con `[x]`, y esta sección se actualiza.
 
@@ -34,7 +36,7 @@ Proyecto_Dosel_VC/
 │   ├── verificar_datos.py        etapas 6 y 7
 │   ├── linea_base.py              etapa 6
 │   ├── entrenar_unet.py           etapa 7
-│   ├── entrenar_unet.ipynb        etapa 7, lanzador para Colab
+│   ├── entrenar_unet.ipynb        etapa 7, lanzador local opcional
 │   ├── evaluar.py                 etapa 8
 │   ├── mapa_ciudad.py             etapa 9
 │   └── ejecutar_todo.py           lanzador de etapas 6 y 7
@@ -161,7 +163,7 @@ Las máscaras permiten evaluar por píxel todo el recorte, incluidos los bordes 
 **Produce:** `codigo/linea_base.py`, `resultados/linea_base.csv`, `resultados/umbral_ndvi.txt`.
 
 - [ ] NDVI por píxel: (NIR − R) / (NIR + R), en punto flotante, con las bandas 4 y 1
-- [ ] Umbral de Otsu calculado sobre el NDVI de todos los píxeles de los recortes de **entrenamiento** (`skimage.filters.threshold_otsu`). Si la memoria no alcanza, se puede tomar uno de cada 5 a 10 píxeles
+- [ ] Umbral de Otsu calculado sobre el NDVI de todos los píxeles válidos de los recortes de **entrenamiento** (`skimage.filters.threshold_otsu`); se excluyen los píxeles sin datos. Si la memoria no alcanza, usa por ejemplo `python codigo/linea_base.py --muestra-cada 5` para tomar una muestra reproducible de aproximadamente uno de cada cinco píxeles
 - [ ] Clasificación: dosel si NDVI > umbral
 - [ ] Evaluación en los puntos de validación y de prueba, comparando la clase predicha en (`py`, `px`) contra la etiqueta, sin inciertos
 - [ ] Métricas: exactitud, precisión, sensibilidad, F1, IoU y kappa de Cohen (`sklearn.metrics`)
@@ -169,8 +171,8 @@ Las máscaras permiten evaluar por píxel todo el recorte, incluidos los bordes 
 - [ ] Guardar el umbral en `resultados/umbral_ndvi.txt` y una fila por umbral y partición en `resultados/linea_base.csv`
 
 ### 7. Entrenamiento de la U-Net
-**Requiere:** Colab con GPU T4 (*Entorno de ejecución* > *Cambiar tipo de entorno*), la carpeta en *Mi unidad* y `pip install segmentation-models-pytorch rasterio`.  
-**Produce:** `codigo/entrenar_unet.py` o un cuaderno `codigo/entrenar_unet.ipynb`, `modelos/unet_dosel.pt`, `resultados/entrenamiento.csv`.
+**Requiere:** entorno Python local con las dependencias de `codigo/requirements.txt`, los datos de entrenamiento y validación completos; se recomienda GPU, pero también puede ejecutarse en CPU.
+**Produce:** `modelos/unet_dosel.pt`, `resultados/entrenamiento.csv` y la curva de entrenamiento.
 
 Datos de entrada:
 - [ ] Recortes de entrenamiento (124) y validación (35). Los de prueba no se usan en esta etapa
@@ -182,11 +184,11 @@ Modelo y entrenamiento:
 - [ ] `smp.Unet(encoder_name="resnet18", encoder_weights="imagenet", in_channels=4, classes=2)`. La librería adapta la primera capa a 4 bandas
 - [ ] Pérdida: `CrossEntropyLoss(ignore_index=255, weight=[1, w])`, con w = no dosel / dosel en entrenamiento (≈ 3,1). Así la pérdida solo se calcula en los puntos
 - [ ] Optimizador AdamW, lr = 3e-4, weight decay = 1e-4, con *cosine annealing*
-- [ ] Lote de 8 y entre 60 y 80 épocas. En una T4 toma unos 10 minutos
+- [ ] Lote de 8 y entre 60 y 80 épocas. El tiempo depende del hardware local
 - [ ] Al final de cada época: F1 e IoU en los puntos de validación, con dosel si la probabilidad es > 0,5
 - [ ] Guardar el modelo de **mejor F1 en validación** en `modelos/unet_dosel.pt`, junto con media, desviación y encoder
 - [ ] Guardar `resultados/entrenamiento.csv` (época, pérdida, F1 val, IoU val) y la curva en `resultados/figuras/curva_entrenamiento.png`
-- [ ] Opcional: curva de aprendizaje, entrenando con el 25 %, 50 % y 100 % de los recortes de entrenamiento y comparando el F1 de validación
+- [ ] Opcional: curva de aprendizaje, ejecutando `python codigo/entrenar_unet.py --curva-aprendizaje`; compara el F1 de validación con 25 %, 50 % y 100 % de los recortes de entrenamiento
 
 ### 8. Evaluación
 **Requiere:** salidas de las etapas 6 y 7 para la evaluación con puntos, y las máscaras de la etapa 5 para la evaluación por píxel.  
@@ -200,7 +202,7 @@ Modelo y entrenamiento:
 - [ ] Tabla resumen en `resultados/metricas.csv`: método, partición, referencia (puntos o máscaras) y métricas
 
 ### 9. Mapa de la ciudad
-**Requiere:** `datos/orto32/`, `modelos/unet_dosel.pt` y `resultados/umbral_ndvi.txt`. En Colab con GPU toma de 10 a 20 minutos; en CPU, entre 30 y 70.  
+**Requiere:** `datos/orto32/`, `modelos/unet_dosel.pt` y `resultados/umbral_ndvi.txt`. Se ejecutará localmente; el tiempo dependerá del hardware disponible.
 **Produce:** `codigo/mapa_ciudad.py`, `resultados/dosel/`, `resultados/dosel_por_comuna.csv`, `resultados/figuras/mapa_dosel.png`.
 
 - [ ] Predicción de la U-Net por ventanas de 512 × 512 en cada mosaico de 2000 × 2000 (inicios en 0, 512, 1024 y 1488 en cada eje), con la misma normalización del entrenamiento

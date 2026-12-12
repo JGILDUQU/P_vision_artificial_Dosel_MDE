@@ -5,13 +5,12 @@ Calcula NDVI por recorte, umbral de Otsu sobre entrenamiento,
 evalúa en validación y prueba (puntos), y separa recortes con pasto.
 """
 
-import csv
-from pathlib import Path
+import argparse
 
 if __package__:
-    from .rutas import ETIQUETAS, FIGURAS, RESULTADOS
+    from .rutas import DATA_ROOT, ETIQUETAS, FIGURAS, RESULTADOS
 else:
-    from rutas import ETIQUETAS, FIGURAS, RESULTADOS
+    from rutas import DATA_ROOT, ETIQUETAS, FIGURAS, RESULTADOS
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -32,19 +31,7 @@ from tqdm import tqdm
 # ─── Rutas ──────────────────────────────────────────────────────────────
 RECORTES_DIR = ETIQUETAS / "recortes"
 
-RESULTADOS.mkdir(parents=True, exist_ok=True)
-FIGURAS.mkdir(parents=True, exist_ok=True)
-
-# Verificar que existan los archivos necesarios
-for f in ["recortes.csv", "puntos.csv", "etiquetas_Esteban.csv"]:
-    if not (ETIQUETAS / f).exists():
-        raise FileNotFoundError(
-            f"No se encuentra {ETIQUETAS / f}. "
-            f"Verifica que la carpeta de datos esté en {BASE} "
-            f"o define la variable de entorno PROYECTO_DATOS."
-        )
-if not RECORTES_DIR.exists():
-    raise FileNotFoundError(f"No se encuentra carpeta de recortes: {RECORTES_DIR}")
+ARCHIVOS_REQUERIDOS = ("recortes.csv", "puntos.csv", "etiquetas_Esteban.csv")
 
 # ─── Cargar metadatos ───────────────────────────────────────────────────
 def cargar_datos():
@@ -87,6 +74,52 @@ def calcular_ndvi(img):
     return ndvi  # (H, W)
 
 
+def calcular_ndvi_puntos(pts):
+    """Calcula el NDVI de los puntos leyendo cada recorte una sola vez."""
+    valores = pd.Series(index=pts.index, dtype=np.float32)
+    grupos = pts.groupby("recorte", sort=False)
+    for recorte_id, puntos_recorte in tqdm(
+        grupos, total=pts["recorte"].nunique(), desc="NDVI en puntos"
+    ):
+        ndvi = calcular_ndvi(leer_recorte(recorte_id))
+        py = puntos_recorte["py"].to_numpy(dtype=int)
+        px = puntos_recorte["px"].to_numpy(dtype=int)
+        valores.loc[puntos_recorte.index] = ndvi[py, px]
+    return valores
+
+
+def calcular_ndvi_entrenamiento(recortes_df, muestra_cada=1):
+    """Devuelve NDVI de píxeles válidos, con submuestreo aleatorio opcional."""
+    if muestra_cada < 1:
+        raise ValueError("muestra_cada debe ser un entero positivo.")
+
+    ids_entrenamiento = (
+        recortes_df.loc[recortes_df["particion"] == "entrenamiento", "id"]
+        .dropna()
+        .astype(str)
+    )
+    if ids_entrenamiento.empty:
+        raise ValueError("No hay recortes de entrenamiento para calcular Otsu.")
+
+    valores = []
+    rng = np.random.default_rng(42)
+    for recorte_id in tqdm(ids_entrenamiento, desc="NDVI en píxeles de entrenamiento"):
+        img = leer_recorte(recorte_id)
+        ndvi = calcular_ndvi(img)
+        validos = np.any(img != 0, axis=0) & ((img[0] + img[3]) > 0)
+        if validos.any():
+            pixeles = ndvi[validos]
+            if muestra_cada > 1:
+                n_muestra = max(1, int(np.ceil(pixeles.size / muestra_cada)))
+                indices = rng.choice(pixeles.size, size=n_muestra, replace=False)
+                pixeles = pixeles[indices]
+            valores.append(pixeles)
+
+    if not valores:
+        raise ValueError("Los recortes de entrenamiento no contienen píxeles válidos.")
+    return np.concatenate(valores)
+
+
 def evaluar_puntos(pts, umbral, nombre_umbral, resultados_lista):
     """Evalúa un umbral dado sobre un subconjunto de puntos"""
     y_pred = (pts["ndvi"] > umbral).astype(int)
@@ -121,25 +154,38 @@ def evaluar_puntos(pts, umbral, nombre_umbral, resultados_lista):
     })
 
 
-def main():
+def validar_insumos():
+    faltantes = [ETIQUETAS / nombre for nombre in ARCHIVOS_REQUERIDOS
+                 if not (ETIQUETAS / nombre).is_file()]
+    if not RECORTES_DIR.is_dir():
+        faltantes.append(RECORTES_DIR)
+    if faltantes:
+        detalle = "\n".join(f"  - {ruta}" for ruta in faltantes)
+        raise FileNotFoundError(
+            "Faltan insumos de la etapa 6:\n"
+            f"{detalle}\n"
+            f"Verifica PROYECTO_DATOS (actual: {DATA_ROOT})."
+        )
+
+
+def main(muestra_cada=1):
+    validar_insumos()
+    RESULTADOS.mkdir(parents=True, exist_ok=True)
+    FIGURAS.mkdir(parents=True, exist_ok=True)
+
     print("[INFO] Cargando datos...")
     recortes_df, pts = cargar_datos()
 
-    # ─── Calcular NDVI por punto ────────────────────────────────────────
+    # ─── Calcular NDVI en los puntos para evaluación ────────────────────
     print("[INFO] Calculando NDVI en cada punto...")
-    ndvi_vals = []
-    for _, row in tqdm(pts.iterrows(), total=len(pts)):
-        img = leer_recorte(row["recorte"])
-        ndvi = calcular_ndvi(img)
-        py, px = int(row["py"]), int(row["px"])
-        ndvi_vals.append(ndvi[py, px])
+    pts["ndvi"] = calcular_ndvi_puntos(pts)
 
-    pts["ndvi"] = ndvi_vals
-
-    # ─── Umbral de Otsu sobre entrenamiento ────────────────────────────
-    print("[INFO] Calculando umbral de Otsu (solo entrenamiento)...")
-    ndvi_entrenamiento = pts[pts["particion"] == "entrenamiento"]["ndvi"].values
-    # Submuestreo si es muy grande (opcional, aquí no hace falta)
+    # ─── Umbral de Otsu sobre todos los píxeles de entrenamiento ────────
+    print("[INFO] Calculando Otsu con píxeles de entrenamiento...")
+    ndvi_entrenamiento = calcular_ndvi_entrenamiento(
+        recortes_df, muestra_cada=muestra_cada
+    )
+    print(f"   Píxeles válidos: {ndvi_entrenamiento.size:,}")
     umbral_otsu = threshold_otsu(ndvi_entrenamiento)
     print(f"   Umbral Otsu = {umbral_otsu:.4f}")
 
@@ -213,4 +259,15 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--muestra-cada",
+        type=int,
+        default=1,
+        metavar="N",
+        help="Usa una muestra aleatoria de 1/N píxeles válidos; por defecto usa todos.",
+    )
+    args = parser.parse_args()
+    if args.muestra_cada < 1:
+        parser.error("--muestra-cada debe ser un entero positivo.")
+    main(muestra_cada=args.muestra_cada)
