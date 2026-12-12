@@ -52,13 +52,20 @@ if not RECORTES_DIR.exists():
     raise FileNotFoundError(f"No se encuentra carpeta de recortes: {RECORTES_DIR}")
 
 # Hiperparámetros
-BATCH_SIZE = 8
 LR = 3e-4
 WEIGHT_DECAY = 1e-4
 EPOCHS = 70
 DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
 NUM_WORKERS = 2 if DEVICE.type == "cuda" else 0
 PIN_MEMORY = DEVICE.type == "cuda"
+BATCH_SIZE = 4 if DEVICE.type == "cuda" else 8
+ACCUMULATION_STEPS = 2 if DEVICE.type == "cuda" else 1
+USE_AMP = DEVICE.type == "cuda"
+
+if DEVICE.type == "cuda":
+    torch.backends.cudnn.benchmark = True
+else:
+    print("[AVISO] CUDA no está disponible en PyTorch; el entrenamiento usará CPU.")
 
 # Pesos de clase: no_dosel / dosel ≈ 2268/732 ≈ 3.1
 CLASS_WEIGHT = torch.tensor([1.0, 3.1], dtype=torch.float32).to(DEVICE)
@@ -197,6 +204,7 @@ def entrenar(model, train_loader, val_loader, optimizer, scheduler, criterion, e
     best_f1 = 0.0
     best_epoch = 0
     best_state = None
+    scaler = torch.amp.GradScaler("cuda", enabled=USE_AMP)
 
     for epoch in range(1, epochs + 1):
         # ─── Entrenamiento ──────────────────────────────────────────────
@@ -205,15 +213,24 @@ def entrenar(model, train_loader, val_loader, optimizer, scheduler, criterion, e
         n_batches = 0
 
         pbar = tqdm(train_loader, desc=f"Epoch {epoch}/{epochs} [train]", leave=False)
-        for imgs, masks in pbar:
+        optimizer.zero_grad(set_to_none=True)
+        for batch_idx, (imgs, masks) in enumerate(pbar):
             imgs = imgs.to(DEVICE, non_blocking=PIN_MEMORY)
             masks = masks.to(DEVICE, non_blocking=PIN_MEMORY)
 
-            optimizer.zero_grad()
-            logits = model(imgs)  # (B, 2, 512, 512)
-            loss = criterion(logits, masks)
-            loss.backward()
-            optimizer.step()
+            with torch.autocast(device_type=DEVICE.type, enabled=USE_AMP):
+                logits = model(imgs)  # (B, 2, 512, 512)
+                loss = criterion(logits, masks)
+
+            scaler.scale(loss / ACCUMULATION_STEPS).backward()
+            should_step = (
+                (batch_idx + 1) % ACCUMULATION_STEPS == 0
+                or batch_idx + 1 == len(train_loader)
+            )
+            if should_step:
+                scaler.step(optimizer)
+                scaler.update()
+                optimizer.zero_grad(set_to_none=True)
 
             train_loss += loss.item()
             n_batches += 1
@@ -231,8 +248,9 @@ def entrenar(model, train_loader, val_loader, optimizer, scheduler, criterion, e
                 imgs = imgs.to(DEVICE, non_blocking=PIN_MEMORY)
                 masks = masks.to(DEVICE, non_blocking=PIN_MEMORY)
 
-                logits = model(imgs)
-                probs = torch.softmax(logits, dim=1)
+                with torch.autocast(device_type=DEVICE.type, enabled=USE_AMP):
+                    logits = model(imgs)
+                    probs = torch.softmax(logits, dim=1)
                 preds = (probs[:, 1] > 0.5).long()  # (B, 512, 512)
 
                 for i in range(preds.shape[0]):
@@ -368,7 +386,11 @@ def main(curva_aprendizaje_opcional=False):
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=EPOCHS)
 
     print(f"\n[INFO] Iniciando entrenamiento ({EPOCHS} épocas)...")
-    print(f"   Batch size: {BATCH_SIZE}, LR: {LR}, Weight decay: {WEIGHT_DECAY}")
+    print(
+        f"   Batch size: {BATCH_SIZE}, acumulación: {ACCUMULATION_STEPS}, "
+        f"batch efectivo: {BATCH_SIZE * ACCUMULATION_STEPS}"
+    )
+    print(f"   AMP: {'sí' if USE_AMP else 'no'}, LR: {LR}, Weight decay: {WEIGHT_DECAY}")
     print(f"   Class weight: {CLASS_WEIGHT.cpu().numpy()}")
 
     # ─── Entrenar ───────────────────────────────────────────────────────

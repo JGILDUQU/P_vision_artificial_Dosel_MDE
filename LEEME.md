@@ -8,14 +8,13 @@ Visión por Computador · Universidad Nacional de Colombia, Sede Medellín · 20
 
 ## Estado actual
 
-**Completas:** etapas 1 y 2; el etiquetado de la etapa 4 tiene 4.600 puntos. La etapa 3 se generó, pero sus archivos no están completos en esta copia: falta `etiquetas/recortes.csv` y solo hay 89 de 184 GeoTIFF.
+**Completas:** etapas 1 a 4 y 6. La etapa 3 tiene `recortes.csv` y los 184 GeoTIFF; la etapa 4, 4.600 puntos etiquetados. Para la etapa 5 están las 25 máscaras de prueba y sus IDs coinciden exactamente con los 25 recortes de prueba.
 
-**En curso:** etapa 5. Hay 11 de los 25 PNG de prueba y todavía no existe `etiquetas/mascaras/`.
-**Etapa 6:** el código ya calcula Otsu con los píxeles válidos de entrenamiento, pero falta ejecutarlo con los recortes completos; los resultados actuales son anteriores a este cambio.
-**Etapa 7:** existe un archivo de modelo, pero falta `resultados/entrenamiento.csv` para documentar y verificar el entrenamiento.
-**Pendientes:** implementar las etapas 8 y 9, y luego completar el informe de la etapa 10.
+**Etapa 6:** ejecutada con los datos completos. Otsu = 0,2539; en los 601 puntos de prueba, F1 = 0,791 con Otsu y 0,800 con el umbral fijo 0,29. Resultados en `resultados/linea_base.csv`.
+**Etapa 7:** pendiente. Existe `modelos/unet_dosel.pt`, pero no `resultados/entrenamiento.csv`; el entrenamiento nuevo debe ejecutarse después de instalar PyTorch con CUDA. La instalación actual es CPU-only (`2.15.0+cpu`), aunque el equipo tiene una GTX 1650 SUPER. El script ya selecciona CUDA automáticamente cuando esté disponible, con precisión mixta y acumulación de gradientes.
+**Pendientes:** implementar y ejecutar la evaluación de la etapa 8; implementar y ejecutar el mapa de la etapa 9; completar el informe de la etapa 10. Los scripts de las etapas 8 y 9 todavía contienen funciones sin implementar.
 
-**Dependencias.** Las etapas 6 y 7 no dependen de las máscaras, pero requieren recuperar los archivos faltantes de la etapa 3. La etapa 8 se hace primero con los puntos de prueba y se completa cuando estén las máscaras. La etapa 9 necesita el modelo de la etapa 7 y los mosaicos.
+**Dependencias.** La etapa 6 ya está terminada. La etapa 7 solo requiere instalar PyTorch con soporte CUDA y volver a entrenar. La etapa 8 requiere implementar el evaluador y tener las etapas 6 y 7 listas; las máscaras y sus IDs ya están verificados. La etapa 9 requiere el modelo de la etapa 7, el umbral NDVI y los mosaicos.
 
 Cada tarea terminada se marca con `[x]`, y esta sección se actualiza.
 
@@ -45,14 +44,15 @@ Proyecto_Dosel_VC/
 │   ├── indice_mosaicos.csv       304 mosaicos con sus límites
 │   ├── arboles_medellin_urbano.csv   inventario, 189.263 árboles activos
 │   ├── arbol_urbano.gpkg         inventario original de GeoMedellín
-│   └── orto32/                   304 mosaicos (3,3 GB, se comparte aparte)
+│   ├── orto32/                   304 mosaicos (3,3 GB, se comparte aparte)
+│   └── mascaras/                 exportación CVAT (25 máscaras)
 ├── etiquetas/
 │   ├── recortes.csv
 │   ├── puntos.csv
 │   ├── etiquetas_Esteban.csv
 │   ├── recortes/                 184 GeoTIFF
 │   ├── cvat/                     25 PNG de prueba
-│   └── mascaras/                 se crea en la etapa 5
+│   └── mascaras/                 ubicación preferida para futuras exportaciones CVAT
 ├── docs/                         propuesta y figuras
 ├── modelos/                      modelo de la etapa 7
 └── resultados/                   salidas de las etapas 6 a 9
@@ -60,7 +60,7 @@ Proyecto_Dosel_VC/
 
 Todos los scripts se ejecutan desde la raíz del proyecto, por ejemplo `python codigo/revisar_etiquetas.py "Esteban"`. `codigo/rutas.py` centraliza las rutas: las entradas se leen de `datos/` y `etiquetas/`; los modelos y resultados se guardan en la raíz del proyecto. Para usar datos desde otra carpeta que contenga `datos/` y `etiquetas/`, define `PROYECTO_DATOS`; los resultados seguirán guardándose en este repositorio.
 
-Instala las dependencias con `pip install -r codigo/requirements.txt`. El lanzador `python codigo/ejecutar_todo.py` verifica los insumos y ejecuta la etapa 6; `python codigo/ejecutar_todo.py --entrenar` ejecuta también la etapa 7. Las etapas 8 y 9 ya tienen sus scripts en `codigo/`, pero todavía están en construcción.
+Instala las dependencias con `pip install -r codigo/requirements.txt`. El lanzador `python codigo/ejecutar_todo.py` verifica los insumos y ejecuta la etapa 6; `python codigo/ejecutar_todo.py --entrenar` ejecuta también la etapa 7. Para comprobar CUDA: `python -c "import torch; print(torch.__version__); print(torch.cuda.is_available()); print(torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU')"`; el entrenamiento informa el dispositivo elegido. Si `torch.__version__` termina en `+cpu`, reemplaza esa compilación por la de CUDA 12.8 (Windows, driver 591.74 o superior): `python -m pip install --upgrade torch torchvision --index-url https://download.pytorch.org/whl/cu128`. Consulta también el [selector oficial de PyTorch](https://pytorch.org/get-started/locally/). En una GTX 1650 SUPER de 4 GB se usa lote 4 con acumulación de 2 pasos y precisión mixta. Las etapas 8 y 9 aún no se pueden ejecutar: sus scripts contienen funciones sin implementar.
 
 ---
 
@@ -147,12 +147,12 @@ Los puntos `incierto` se excluyen del entrenamiento y de la evaluación. Los 25 
 
 ### 5. Máscaras de prueba
 **Requiere:** cuenta gratuita en app.cvat.ai y los PNG de `etiquetas/cvat/`. Unos 10 a 15 minutos por recorte. El plan gratuito permite 1 proyecto, 3 tareas y 100 usos al mes de Segment Anything.  
-**Produce:** `etiquetas/mascaras/`.
+**Produce:** `etiquetas/mascaras/SegmentationClass/` (la exportación actual está en `datos/mascaras/SegmentationClass/`).
 
 - [ ] Proyecto en CVAT con una sola etiqueta, `dosel`
 - [ ] Tarea con los PNG de `etiquetas/cvat/`, con *Image quality* en 100
-- [ ] Máscaras completas de los recortes de prueba: primero 10, luego los demás hasta 25 según el tiempo. Segment Anything para las copas grandes; pincel o polígono para las pequeñas y las correcciones
-- [ ] Exportación en formato *Segmentation mask 1.1*, descomprimida en `etiquetas/mascaras/`
+- [x] Máscaras de los 25 recortes de prueba presentes; sus IDs coinciden con `recortes.csv`
+- [x] 25 máscaras PNG de 512 × 512 exportadas en `datos/mascaras/SegmentationClass/`
 
 El criterio es el mismo del etiquetado por puntos (ver al final). Lo que no se pinta cuenta como no dosel.
 
@@ -162,16 +162,15 @@ Las máscaras permiten evaluar por píxel todo el recorte, incluidos los bordes 
 **Requiere:** `etiquetas/` completa. No necesita GPU.  
 **Produce:** `codigo/linea_base.py`, `resultados/linea_base.csv`, `resultados/umbral_ndvi.txt`.
 
-- [ ] NDVI por píxel: (NIR − R) / (NIR + R), en punto flotante, con las bandas 4 y 1
-- [ ] Umbral de Otsu calculado sobre el NDVI de todos los píxeles válidos de los recortes de **entrenamiento** (`skimage.filters.threshold_otsu`); se excluyen los píxeles sin datos. Si la memoria no alcanza, usa por ejemplo `python codigo/linea_base.py --muestra-cada 5` para tomar una muestra reproducible de aproximadamente uno de cada cinco píxeles
-- [ ] Clasificación: dosel si NDVI > umbral
-- [ ] Evaluación en los puntos de validación y de prueba, comparando la clase predicha en (`py`, `px`) contra la etiqueta, sin inciertos
-- [ ] Métricas: exactitud, precisión, sensibilidad, F1, IoU y kappa de Cohen (`sklearn.metrics`)
-- [ ] Repetir la evaluación con el umbral fijo de 0,29, que salió del histograma de toda la ciudad
-- [ ] Guardar el umbral en `resultados/umbral_ndvi.txt` y una fila por umbral y partición en `resultados/linea_base.csv`
+- [x] NDVI por píxel calculado con las bandas 4 y 1
+- [x] Umbral Otsu calculado sobre los 32.505.827 píxeles válidos de los recortes de entrenamiento
+- [x] Clasificación y evaluación en puntos seguros de validación y prueba
+- [x] Métricas: exactitud, precisión, sensibilidad, F1, IoU y kappa de Cohen
+- [x] Evaluación adicional con umbral fijo 0,29 y separación de recortes con pasto
+- [x] Umbral guardado en `resultados/umbral_ndvi.txt` (0,2539) y resultados en `resultados/linea_base.csv`
 
 ### 7. Entrenamiento de la U-Net
-**Requiere:** entorno Python local con las dependencias de `codigo/requirements.txt`, los datos de entrenamiento y validación completos; se recomienda GPU, pero también puede ejecutarse en CPU.
+**Requiere:** entorno Python local con las dependencias de `codigo/requirements.txt`, los datos de entrenamiento y validación completos; se recomienda GPU, pero también puede ejecutarse en CPU. El entrenamiento activa CUDA automáticamente si PyTorch está instalado con soporte CUDA; usa precisión mixta y acumulación de gradientes para reducir el uso de memoria.
 **Produce:** `modelos/unet_dosel.pt`, `resultados/entrenamiento.csv` y la curva de entrenamiento.
 
 Datos de entrada:

@@ -1,3 +1,7 @@
 /datos/orto32/*.tif
 __pycache__/
 *.py[cod]
+.venv
+venv
+ven/*
+venv/

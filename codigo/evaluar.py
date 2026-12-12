@@ -40,11 +40,16 @@ class EvaluationPaths:
         root = root.resolve()
         data_root = DATA_ROOT if root == PROJECT_ROOT else root
         results_dir = root / "resultados"
+        masks_dir = (
+            data_root / "etiquetas" / "mascaras" / "SegmentationClass"
+        )
+        if not masks_dir.is_dir():
+            masks_dir = data_root / "datos" / "mascaras" / "SegmentationClass"
         return cls(
             crops_csv=data_root / "etiquetas" / "recortes.csv",
             labels_csv=data_root / "etiquetas" / "etiquetas_Esteban.csv",
             crops_dir=data_root / "etiquetas" / "recortes",
-            masks_dir=data_root / "etiquetas" / "mascaras" / "SegmentationClass",
+            masks_dir=masks_dir,
             ndvi_threshold=results_dir / "umbral_ndvi.txt",
             unet_checkpoint=root / "modelos" / "unet_dosel.pt",
             metrics_csv=results_dir / "metricas.csv",
