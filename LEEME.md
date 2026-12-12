@@ -26,12 +26,18 @@ Proyecto_Dosel_VC/
 ├── LEEME.md
 ├── codigo/
 │   ├── requirements.txt
-│   ├── descargar_dataset.py      etapa 2
-│   ├── verificar_mosaicos.py     etapa 2
+│   ├── rutas.py                  rutas compartidas
 │   ├── preparar_inventario.py    etapa 2
 │   ├── preparar_etiquetado.py    etapa 3
 │   ├── etiquetar.py              etapa 4
-│   └── revisar_etiquetas.py      etapa 4
+│   ├── revisar_etiquetas.py      etapa 4
+│   ├── verificar_datos.py        etapas 6 y 7
+│   ├── linea_base.py              etapa 6
+│   ├── entrenar_unet.py           etapa 7
+│   ├── entrenar_unet.ipynb        etapa 7, lanzador para Colab
+│   ├── evaluar.py                 etapa 8
+│   ├── mapa_ciudad.py             etapa 9
+│   └── ejecutar_todo.py           lanzador de etapas 6 y 7
 ├── datos/
 │   ├── comunas.geojson           límites de comunas, EPSG:9377
 │   ├── indice_mosaicos.csv       304 mosaicos con sus límites
@@ -46,11 +52,13 @@ Proyecto_Dosel_VC/
 │   ├── cvat/                     25 PNG de prueba
 │   └── mascaras/                 se crea en la etapa 5
 ├── docs/                         propuesta y figuras
-├── modelos/                      se crea en la etapa 7
-└── resultados/                   se crea en las etapas 6 a 9
+├── modelos/                      modelo de la etapa 7
+└── resultados/                   salidas de las etapas 6 a 9
 ```
 
-Todos los scripts se corren desde la raíz de la carpeta, por ejemplo `python codigo/revisar_etiquetas.py "Esteban"`. Las rutas se resuelven a partir de la ubicación de `codigo/`. El código nuevo de las etapas 6 a 9 sigue la misma convención: va en `codigo/` y lee y escribe en `datos/`, `etiquetas/`, `modelos/` y `resultados/`.
+Todos los scripts se ejecutan desde la raíz del proyecto, por ejemplo `python codigo/revisar_etiquetas.py "Esteban"`. `codigo/rutas.py` centraliza las rutas: las entradas se leen de `datos/` y `etiquetas/`; los modelos y resultados se guardan en la raíz del proyecto. Para usar datos desde otra carpeta que contenga `datos/` y `etiquetas/`, define `PROYECTO_DATOS`; los resultados seguirán guardándose en este repositorio.
+
+Instala las dependencias con `pip install -r codigo/requirements.txt`. El lanzador `python codigo/ejecutar_todo.py` verifica los insumos y ejecuta la etapa 6; `python codigo/ejecutar_todo.py --entrenar` ejecuta también la etapa 7. Las etapas 8 y 9 ya tienen sus scripts en `codigo/`, pero todavía están en construcción.
 
 ---
 

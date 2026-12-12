@@ -13,8 +13,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Sequence
 
+if __package__:
+    from .rutas import DATA_ROOT, PROJECT_ROOT
+else:
+    from rutas import DATA_ROOT, PROJECT_ROOT
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
 MOSAIC_COUNT = 304
 MOSAIC_SIZE = 2000
 WINDOW_SIZE = 512
@@ -40,13 +43,15 @@ class MapPaths:
 
     @classmethod
     def from_project_root(cls, root: Path = PROJECT_ROOT) -> "MapPaths":
+        root = root.resolve()
+        data_root = DATA_ROOT if root == PROJECT_ROOT else root
         results_dir = root / "resultados"
         figures_dir = results_dir / "figuras"
         return cls(
-            mosaics_dir=root / "datos" / "orto32",
-            mosaic_index_csv=root / "datos" / "indice_mosaicos.csv",
-            communes_geojson=root / "datos" / "comunas.geojson",
-            trees_csv=root / "datos" / "arboles_medellin_urbano.csv",
+            mosaics_dir=data_root / "datos" / "orto32",
+            mosaic_index_csv=data_root / "datos" / "indice_mosaicos.csv",
+            communes_geojson=data_root / "datos" / "comunas.geojson",
+            trees_csv=data_root / "datos" / "arboles_medellin_urbano.csv",
             unet_checkpoint=root / "modelos" / "unet_dosel.pt",
             ndvi_threshold=results_dir / "umbral_ndvi.txt",
             canopy_dir=results_dir / "dosel",

@@ -24,11 +24,15 @@ Criterio:
 import csv
 import sys
 from datetime import datetime
-from pathlib import Path
 
 import matplotlib
 import numpy as np
 import rasterio
+
+if __package__:
+    from .rutas import ETIQUETAS
+else:
+    from rutas import ETIQUETAS
 
 for k in list(matplotlib.rcParams):
     if k.startswith("keymap."):
@@ -36,7 +40,7 @@ for k in list(matplotlib.rcParams):
 
 import matplotlib.pyplot as plt  # noqa: E402
 
-BASE = Path(__file__).resolve().parent.parent / "etiquetas"
+BASE = ETIQUETAS
 CLASES = {"d": "dosel", "n": "no_dosel", "i": "incierto"}
 COLORES = {"dosel": "#2ecc71", "no_dosel": "#e67e22", "incierto": "#95a5a6"}
 ZOOM = 40

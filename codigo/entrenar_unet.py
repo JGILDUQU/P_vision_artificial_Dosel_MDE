@@ -12,6 +12,11 @@ import os
 import random
 from pathlib import Path
 
+if __package__:
+    from .rutas import ETIQUETAS, FIGURAS, MODELOS, RESULTADOS
+else:
+    from rutas import ETIQUETAS, FIGURAS, MODELOS, RESULTADOS
+
 import numpy as np
 import pandas as pd
 import rasterio
@@ -28,21 +33,7 @@ except ImportError:
     raise ImportError("Instala: pip install segmentation-models-pytorch")
 
 # ─── Configuración ──────────────────────────────────────────────────────
-import os
-
-# Permitir sobrescribir la ruta base con variable de entorno
-BASE_ENV = os.environ.get("PROYECTO_DATOS")
-if BASE_ENV:
-    BASE = Path(BASE_ENV)
-else:
-    # Fallback: carpeta extraída del zip
-    BASE = Path(__file__).resolve().parent.parent.parent / "Proyecto_Dosel_VC-20261211T214056Z-1-002" / "Proyecto_Dosel_VC"
-
-ETIQUETAS = BASE / "etiquetas"
 RECORTES_DIR = ETIQUETAS / "recortes"
-RESULTADOS = Path(__file__).resolve().parent.parent / "resultados"
-FIGURAS = RESULTADOS / "figuras"
-MODELOS = Path(__file__).resolve().parent.parent / "modelos"
 
 RESULTADOS.mkdir(parents=True, exist_ok=True)
 FIGURAS.mkdir(parents=True, exist_ok=True)

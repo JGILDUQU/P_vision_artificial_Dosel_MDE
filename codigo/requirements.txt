@@ -1,0 +1,12 @@
+numpy
+pandas
+rasterio
+shapely
+Pillow
+scikit-learn
+scikit-image
+matplotlib
+tqdm
+torch
+torchvision
+segmentation-models-pytorch

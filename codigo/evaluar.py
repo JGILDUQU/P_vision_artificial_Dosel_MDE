@@ -14,8 +14,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Sequence
 
-
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if __package__:
+    from .rutas import DATA_ROOT, PROJECT_ROOT
+else:
+    from rutas import DATA_ROOT, PROJECT_ROOT
 
 
 @dataclass(frozen=True)
@@ -35,18 +37,21 @@ class EvaluationPaths:
 
     @classmethod
     def from_project_root(cls, root: Path = PROJECT_ROOT) -> "EvaluationPaths":
+        root = root.resolve()
+        data_root = DATA_ROOT if root == PROJECT_ROOT else root
+        results_dir = root / "resultados"
         return cls(
-            crops_csv=root / "etiquetas" / "recortes.csv",
-            labels_csv=root / "etiquetas" / "etiquetas_Esteban.csv",
-            crops_dir=root / "etiquetas" / "recortes",
-            masks_dir=root / "etiquetas" / "mascaras" / "SegmentationClass",
-            ndvi_threshold=root / "resultados" / "umbral_ndvi.txt",
+            crops_csv=data_root / "etiquetas" / "recortes.csv",
+            labels_csv=data_root / "etiquetas" / "etiquetas_Esteban.csv",
+            crops_dir=data_root / "etiquetas" / "recortes",
+            masks_dir=data_root / "etiquetas" / "mascaras" / "SegmentationClass",
+            ndvi_threshold=results_dir / "umbral_ndvi.txt",
             unet_checkpoint=root / "modelos" / "unet_dosel.pt",
-            metrics_csv=root / "resultados" / "metricas.csv",
-            mask_areas_csv=root / "resultados" / "area_mascaras.csv",
-            figures_dir=root / "resultados" / "figuras",
+            metrics_csv=results_dir / "metricas.csv",
+            mask_areas_csv=results_dir / "area_mascaras.csv",
+            figures_dir=results_dir / "figuras",
             confusion_matrix_figure=(
-                root / "resultados" / "figuras" / "matriz_confusion.png"
+                results_dir / "figuras" / "matriz_confusion.png"
             ),
         )
 

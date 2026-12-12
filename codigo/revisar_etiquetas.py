@@ -7,9 +7,13 @@ Uso:  python codigo/revisar_etiquetas.py "Esteban"
 import csv
 import sys
 from collections import Counter
-from pathlib import Path
 
-BASE = Path(__file__).resolve().parent.parent / "etiquetas"
+if __package__:
+    from .rutas import ETIQUETAS
+else:
+    from rutas import ETIQUETAS
+
+BASE = ETIQUETAS
 
 nombre = sys.argv[1] if len(sys.argv) > 1 else "Esteban"
 archivo = BASE / f"etiquetas_{nombre.replace(' ', '_')}.csv"

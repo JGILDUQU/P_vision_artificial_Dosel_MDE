@@ -21,7 +21,6 @@ pip install rasterio shapely numpy pillow
 import csv
 import json
 import random
-from pathlib import Path
 
 import numpy as np
 import rasterio
@@ -30,10 +29,13 @@ from rasterio.windows import Window
 from shapely.geometry import box, shape
 from shapely.ops import unary_union
 
-BASE = Path(__file__).resolve().parent.parent
-DATOS = BASE / "datos"
+if __package__:
+    from .rutas import DATOS, ETIQUETAS
+else:
+    from rutas import DATOS, ETIQUETAS
+
 ORTO = DATOS / "orto32"
-SALIDA = BASE / "etiquetas"
+SALIDA = ETIQUETAS
 
 PRINCIPAL = "Esteban"
 EQUIPO = ["Sara", "Juan Andrés", "Juan Diego", "Jaider"]

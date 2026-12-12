@@ -1,2 +1,2 @@
-6y7/modelos/unet_dosel.pt filter=lfs diff=lfs merge=lfs -text
+modelos/unet_dosel.pt filter=lfs diff=lfs merge=lfs -text
 datos/arbol_urbano.gpkg filter=lfs diff=lfs merge=lfs -text

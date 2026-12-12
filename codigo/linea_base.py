@@ -8,6 +8,11 @@ evalúa en validación y prueba (puntos), y separa recortes con pasto.
 import csv
 from pathlib import Path
 
+if __package__:
+    from .rutas import ETIQUETAS, FIGURAS, RESULTADOS
+else:
+    from rutas import ETIQUETAS, FIGURAS, RESULTADOS
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -25,20 +30,7 @@ from skimage.filters import threshold_otsu
 from tqdm import tqdm
 
 # ─── Rutas ──────────────────────────────────────────────────────────────
-import os
-
-# Permitir sobrescribir la ruta base con variable de entorno
-BASE_ENV = os.environ.get("PROYECTO_DATOS")
-if BASE_ENV:
-    BASE = Path(BASE_ENV)
-else:
-    # Fallback: carpeta extraída del zip
-    BASE = Path(__file__).resolve().parent.parent.parent / "Proyecto_Dosel_VC-20261211T214056Z-1-002" / "Proyecto_Dosel_VC"
-
-ETIQUETAS = BASE / "etiquetas"
 RECORTES_DIR = ETIQUETAS / "recortes"
-RESULTADOS = Path(__file__).resolve().parent.parent / "resultados"
-FIGURAS = RESULTADOS / "figuras"
 
 RESULTADOS.mkdir(parents=True, exist_ok=True)
 FIGURAS.mkdir(parents=True, exist_ok=True)

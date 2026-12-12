@@ -10,9 +10,13 @@ import csv
 import sqlite3
 import struct
 import zipfile
-from pathlib import Path
 
-BASE = Path(__file__).resolve().parent.parent / "datos"
+if __package__:
+    from .rutas import DATOS
+else:
+    from rutas import DATOS
+
+BASE = DATOS
 GPKG = BASE / "arbol_urbano.gpkg"
 SALIDA = BASE / "arboles_medellin_urbano.csv"
 
