@@ -34,7 +34,7 @@ El análisis complementario compara también las predicciones de las teselas del
 - Límites de comunas de la Base Catastral de Medellín.
 - Inventario Árbol Urbano de GeoMedellín, actualizado en diciembre de 2025.
 
-La zona urbana está cubierta por 304 mosaicos de 2.000 × 2.000 píxeles. Los mosaicos GeoTIFF son voluminosos y se comparten por fuera del repositorio; deben ubicarse en `datos\orto32\` o en una carpeta de datos externa configurada con `PROYECTO_DATOS`.
+La zona urbana está cubierta por 304 mosaicos de 2.000 × 2.000 píxeles. Los mosaicos GeoTIFF son voluminosos y se comparten por fuera del repositorio; deben ubicarse en `datos\orto32\` o en una carpeta de datos externa configurada con `PROYECTO_DATOS`. link dataset: https://drive.google.com/drive/folders/1LinH6iU34UEmXnC-BsH2Rpszjrn1e5Yg
 
 ### Conjunto de datos y etiquetas
 
@@ -78,6 +78,7 @@ El análisis por firmas espectrales también muestra el reto de la línea base: 
 ## Estructura del proyecto
 
 ```text
+guia_maestra.ipynb            Notebook ejecutable, organizado por etapas
 codigo\
   preparar_inventario.py       Extrae el inventario a CSV
   preparar_etiquetado.py       Genera recortes, puntos y particiones
@@ -111,7 +112,6 @@ resultados\
   dosel\                        GeoTIFF de predicción por mosaico
 docs\
   informe_metodologico.html     Explicación visual del flujo y los resultados
-  guia_maestra.ipynb            Guía local en celdas Markdown, no ejecutables
 ```
 
 ## Ejecución local
@@ -146,12 +146,12 @@ python codigo\mapa_ciudad.py
 python codigo\analisis_complementario.py --repeticiones 5000
 ```
 
-La preparación del etiquetado vuelve a crear `recortes.csv`, `puntos.csv` y los recortes; antes de repetirla, conserva una copia de las etiquetas y máscaras manuales. La etapa de máscaras requiere revisión manual en CVAT y exportación a `datos\mascaras\SegmentationClass\`. El entrenamiento puede tardar y sobrescribe el checkpoint y el historial; ejecútalo solo si deseas volver a entrenar. `ejecutar_todo.py` facilita la verificación y las etapas 6–7, pero no ejecuta la evaluación, el mapa urbano ni el análisis complementario.
+La preparación del etiquetado vuelve a crear `recortes.csv`, `puntos.csv` y los recortes; antes de repetirla, conserva una copia de las etiquetas y máscaras manuales. La etapa de máscaras requiere revisión manual en CVAT y exportación a `datos\mascaras\SegmentationClass\`. El entrenamiento puede tardar y sobrescribe el checkpoint y el historial; ejecútalo solo si deseas volver a entrenar. El notebook `guia_maestra.ipynb` permite ejecutar las etapas computacionales en orden y valida las anotaciones manuales. Por defecto conserva los recortes y reutiliza el checkpoint existente; `Run All` vuelve a calcular la línea base, evaluación, mapas urbanos y análisis complementario. `ejecutar_todo.py` facilita la verificación y las etapas 6–7, pero no ejecuta la evaluación, el mapa urbano ni el análisis complementario.
 
 ## Resultados y guías
 
 - [Informe metodológico paso a paso](docs/informe_metodologico.html)
-- [Guía maestra local](docs/guia_maestra.ipynb)
+- [Guía maestra local](guia_maestra.ipynb)
 - [Presentación final](resultados/Presentación%20Final%20Proyecto%20Doseles%20VC.html)
 - [Métricas de evaluación](resultados/metricas.csv)
 - [Resumen por comuna](resultados/dosel_por_comuna.csv)

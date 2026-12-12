@@ -119,6 +119,65 @@
       background: var(--warning);
       border-radius: 10px;
     }
+    .quick-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: .55rem;
+      margin: .25rem 0 1.5rem;
+    }
+    .quick-nav a {
+      padding: .45rem .8rem;
+      color: var(--green-dark);
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      text-decoration: none;
+    }
+    .quick-nav a:hover, .quick-nav a:focus-visible {
+      background: var(--green-pale);
+      outline: 2px solid var(--green);
+      outline-offset: 2px;
+    }
+    details {
+      margin: .65rem 0;
+      background: #fbfcfa;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+    }
+    details summary {
+      padding: .75rem 1rem;
+      color: var(--green-dark);
+      cursor: pointer;
+      font-weight: 700;
+    }
+    details summary:focus-visible {
+      outline: 2px solid var(--green);
+      outline-offset: 2px;
+      border-radius: 8px;
+    }
+    details[open] summary { border-bottom: 1px solid var(--line); }
+    details p, details ul { margin: .7rem 1rem 1rem; }
+    .flow {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+      gap: .6rem;
+      margin: 1rem 0;
+    }
+    .flow div {
+      display: grid;
+      min-height: 84px;
+      place-content: center;
+      padding: .8rem;
+      background: var(--green-pale);
+      border-radius: 10px;
+      text-align: center;
+    }
+    .flow strong { color: var(--green-dark); }
+    .plain-note {
+      padding: .9rem 1rem;
+      background: #f3f7f3;
+      border-radius: 10px;
+    }
     code {
       padding: .12rem .32rem;
       background: #f0f3f0;
@@ -135,11 +194,18 @@
 <body>
   <header>
     <div class="eyebrow">Visión por Computador · Medellín · 2026-2</div>
-    <h1>Cómo se construyó y evaluó el mapa de dosel urbano</h1>
-    <p>Un recorrido desde la ortofoto de cuatro bandas hasta la comparación entre NDVI, U-Net y las referencias manuales.</p>
+    <h1>Cómo se hizo el mapa de dosel de Medellín</h1>
+    <p>Una explicación sencilla de cómo una foto aérea se convierte en una estimación de dónde están las copas de los árboles.</p>
   </header>
 
   <main>
+    <nav class="quick-nav" aria-label="Ir a una sección">
+      <a href="#basico">Conceptos básicos</a>
+      <a href="#proceso">Pasos del proyecto</a>
+      <a href="#resultados">Resultados</a>
+      <a href="#limites">Qué tener en cuenta</a>
+    </nav>
+
     <section>
       <h2>El proyecto en un vistazo</h2>
       <div class="grid">
@@ -148,7 +214,57 @@
         <div class="card"><strong>4.600</strong><span>puntos manuales; 25 máscaras completas</span></div>
         <div class="card"><strong>28,21 %</strong><span>dosel estimado por U-Net en píxeles válidos</span></div>
       </div>
-      <p class="summary"><strong>En una frase:</strong> la U-Net supera a NDVI + Otsu en las métricas de los puntos y máscaras de prueba; aun así, la comparación estadística complementaria no confirma una diferencia global al 5 %, y la estimación urbana debe interpretarse con cautela.</p>
+      <p class="summary"><strong>En palabras sencillas:</strong> comparamos una regla que busca vegetación por su color con un modelo que aprende formas y texturas. En las muestras etiquetadas, el modelo obtuvo mejores métricas; las pruebas disponibles no permiten asegurar que siempre sea mejor en toda la ciudad.</p>
+    </section>
+
+    <section id="basico">
+      <h2>Empecemos por lo básico</h2>
+      <p>Una ortofoto es como una fotografía aérea muy detallada y corregida para que las distancias y posiciones tengan sentido en un mapa. Para analizarla, la computadora la ve como una cuadrícula. Abre cada pregunta para ver una explicación corta.</p>
+
+      <details>
+        <summary>¿Qué es un píxel?</summary>
+        <p>Es el cuadrito más pequeño de la imagen. Cada píxel guarda números que describen el color o la respuesta de la superficie. En este proyecto cada píxel representa aproximadamente 32 cm por 32 cm del terreno. Un píxel no es un árbol: puede cubrir parte de una copa, pasto, techo o una mezcla de superficies.</p>
+      </details>
+      <details>
+        <summary>¿Qué significa “píxel válido”?</summary>
+        <p>Significa que el mosaico sí tiene información de imagen en ese lugar. En los GeoTIFF de entrada, cuando las cuatro bandas R, G, B y NIR valen cero, el píxel se trata como “sin dato” y no se cuenta como terreno observado. Para calcular NDVI también se requiere que la suma de rojo y NIR sea mayor que cero. “Válido” no quiere decir “correctamente clasificado”; solo quiere decir que hay datos para analizar.</p>
+      </details>
+      <details>
+        <summary>¿Qué es un mosaico?</summary>
+        <p>La ortofoto completa es demasiado grande para procesarla como una sola imagen. Por eso se divide en piezas, como un rompecabezas. En el proyecto hay 304 mosaicos, cada uno de 2.000 × 2.000 píxeles. Juntos cubren las comunas urbanas analizadas.</p>
+      </details>
+      <details>
+        <summary>¿Qué es un recorte?</summary>
+        <p>Es una ventana más pequeña sacada de un mosaico, similar a acercar una parte de un mapa. Cada recorte del proyecto mide 512 × 512 píxeles, unos 164 metros por lado. Es lo bastante pequeño para etiquetarlo y entrenar el modelo, pero conserva el contexto de las copas y su entorno.</p>
+      </details>
+      <details>
+        <summary>¿Qué son las bandas R, G, B y NIR?</summary>
+        <p>R, G y B corresponden a rojo, verde y azul, como los colores de una pantalla. NIR es infrarrojo cercano: no lo vemos directamente, pero las plantas suelen reflejarlo con fuerza. Esa información ayuda a reconocer vegetación. Aun así, tanto los árboles como el pasto pueden reflejar NIR; por eso esta banda sola no distingue una copa de un césped.</p>
+      </details>
+      <details>
+        <summary>¿Para qué sirven los puntos etiquetados?</summary>
+        <p>Una persona mira lugares concretos de los recortes y marca si allí hay dosel, no dosel o si no se puede decidir. Es una muestra de ejemplos para enseñar y comprobar el modelo. Se etiquetaron 4.600 puntos; los 145 inciertos se excluyen de la clasificación binaria.</p>
+      </details>
+      <details>
+        <summary>¿Qué es una máscara y por qué se hizo?</summary>
+        <p>Es otra imagen del mismo tamaño que el recorte, donde cada píxel se marca como dosel o no dosel. Sirve como una “respuesta de referencia” para comparar la predicción del modelo píxel por píxel. Los puntos solo revisan lugares aislados; una máscara permite revisar toda la copa, incluidos sus bordes. Se hicieron 25 máscaras de prueba y no se usaron para entrenar.</p>
+      </details>
+      <details>
+        <summary>¿Qué significan entrenamiento, validación y prueba?</summary>
+        <p>Entrenamiento es el material con el que el modelo aprende; validación sirve para elegir qué versión del modelo funciona mejor; prueba se reserva para la evaluación final. Se separaron por zonas espaciales para reducir el riesgo de que lugares casi idénticos aparezcan tanto al aprender como al probar.</p>
+      </details>
+      <details>
+        <summary>¿Qué significan NDVI y Otsu?</summary>
+        <p>NDVI es una fórmula que compara la respuesta NIR con la roja. Un valor alto suele indicar vegetación, pero no dice si es árbol o pasto. Otsu es una forma automática de escoger el corte entre valores bajos y altos del NDVI; en estos datos el corte fue 0,2539. Es una regla sencilla, no un modelo que haya aprendido a reconocer copas.</p>
+      </details>
+      <details>
+        <summary>¿Qué es la U-Net?</summary>
+        <p>Es un tipo de modelo que mira los valores de la imagen y el contexto alrededor para decidir, píxel por píxel, qué parece dosel. En lugar de usar solo una fórmula de color, aprende patrones de las cuatro bandas a partir de los ejemplos etiquetados. Puede equivocarse, especialmente si una superficie se parece a los ejemplos aprendidos.</p>
+      </details>
+      <details>
+        <summary>¿Qué significan F1 e IoU?</summary>
+        <p>Son puntajes para comparar una predicción con las etiquetas de referencia. Ambos mejoran cuando hay más coincidencia. F1 resume el equilibrio entre marcar dosel donde no lo hay y dejar sin marcar dosel real. IoU pregunta qué parte del área marcada por cualquiera de los dos (modelo o referencia) coincide entre ambos. Un F1 de 0,83 no significa “83 % de toda la ciudad tiene árboles”.</p>
+      </details>
     </section>
 
     <section>
@@ -156,81 +272,101 @@
       <div class="table-wrap">
         <table>
           <tbody>
-            <tr><th>Problema</th><td>Separar copas de árboles y palmas de pasto, sombras y superficies construidas.</td></tr>
-            <tr><th>Datos de entrada</th><td>Ortofoto Medellín 2024, bandas R, G, B y NIR, procesada a 32 cm/píxel en EPSG:9377.</td></tr>
-            <tr><th>Línea base</th><td>NDVI = (NIR − R) / (NIR + R), clasificado con Otsu (umbral 0,2539); se compara también el umbral fijo 0,29.</td></tr>
-            <tr><th>Modelo</th><td>U-Net con encoder ResNet-18, cuatro bandas de entrada y dos clases de salida.</td></tr>
-            <tr><th>Entrenamiento</th><td>124 recortes de entrenamiento y 35 de validación; 70 épocas, checkpoint elegido por F1 de validación. El mejor resultado registrado fue 0,8926 en la época 12.</td></tr>
-            <tr><th>Resultado en prueba</th><td>F1 U-Net: 0,8305 en puntos y 0,7712 por píxel. NDVI + Otsu: 0,7910 y 0,7072, respectivamente.</td></tr>
-            <tr><th>Mapa urbano</th><td>La U-Net estima 28,21 % de dosel; NDVI estima 33,81 % de vegetación. Son magnitudes distintas.</td></tr>
+            <tr><th>Qué queremos encontrar</th><td>La parte de las copas de árboles y palmas que se ve desde arriba, separándola de pasto, techos, vías y sombras.</td></tr>
+            <tr><th>Imagen usada</th><td>Foto aérea de Medellín de 2024. Tiene tres bandas de color y una banda NIR, que responde a la vegetación.</td></tr>
+            <tr><th>Dos métodos</th><td>Una regla de vegetación (NDVI + Otsu) y una U-Net, que aprende patrones visuales de los ejemplos etiquetados.</td></tr>
+            <tr><th>Prueba</th><td>Los métodos se compararon con puntos de referencia y con 25 máscaras completas que se reservaron para evaluar.</td></tr>
+            <tr><th>Resultado en las muestras</th><td>F1 de U-Net: 0,8305 en puntos y 0,7712 por píxel. NDVI + Otsu: 0,7910 y 0,7072.</td></tr>
+            <tr><th>Estimación urbana</th><td>La U-Net marca 28,21 % de dosel; NDVI marca 33,81 % de vegetación. Vegetación no significa necesariamente árboles.</td></tr>
           </tbody>
         </table>
       </div>
-      <p>La variable de interés es la proyección de las copas sobre el terreno, no simplemente la presencia de vegetación. NDVI responde a la vegetación verde y puede marcar pasto; la U-Net puede usar además textura y contexto espacial.</p>
-      <h3>Ficha resumida: variables y configuración del modelo</h3>
-      <div class="table-wrap">
-        <table>
-          <tbody>
-            <tr><th>Variables espectrales</th><td>R, G, B y NIR; NDVI = (NIR − R) / (NIR + R); textura local NIR como desviación estándar en una ventana de 9 × 9 píxeles.</td></tr>
-            <tr><th>Comparadores</th><td>NDVI con Otsu (0,253906) y NDVI con umbral fijo 0,29.</td></tr>
-            <tr><th>Arquitectura</th><td>U-Net, encoder ResNet-18 preentrenado en ImageNet, 4 canales de entrada y 2 clases.</td></tr>
-            <tr><th>Supervisión</th><td>Etiquetas dispersas en bloques de 3 × 3 píxeles; las posiciones sin etiqueta se ignoran con `ignore_index=255`.</td></tr>
-            <tr><th>Pérdida y optimización</th><td>Entropía cruzada ponderada; AdamW, tasa de aprendizaje 3 × 10⁻⁴, `weight_decay=10⁻⁴` y cosine annealing.</td></tr>
-            <tr><th>Entrenamiento</th><td>70 épocas; lote efectivo 8 en GPU (4 imágenes y 2 pasos de acumulación); mejor checkpoint seleccionado por F1 de validación.</td></tr>
-            <tr><th>Aumentos</th><td>Rotaciones de 90°, volteo horizontal y brillo de bandas RGB multiplicado por un factor entre 0,75 y 1,25.</td></tr>
-            <tr><th>Resultado de referencia</th><td>Mejor F1 de validación 0,8926 en la época 12; en prueba, F1 0,8305 en puntos y 0,7712 por píxel.</td></tr>
-          </tbody>
-        </table>
-      </div>
+      <p class="plain-note"><strong>Idea principal:</strong> el proyecto intenta dibujar dónde se ven las copas desde arriba. No cuenta árboles uno por uno ni mide la altura de los árboles.</p>
+      <details>
+        <summary>Ver ficha técnica del modelo y las variables (opcional)</summary>
+        <h3>Configuración resumida</h3>
+        <div class="table-wrap">
+          <table>
+            <tbody>
+              <tr><th>Variables espectrales</th><td>R, G, B y NIR; NDVI = (NIR − R) / (NIR + R); textura local NIR como desviación estándar en una ventana de 9 × 9 píxeles.</td></tr>
+              <tr><th>Comparadores</th><td>NDVI con Otsu (0,253906) y NDVI con umbral fijo 0,29.</td></tr>
+              <tr><th>Arquitectura</th><td>U-Net, encoder ResNet-18 preentrenado en ImageNet, 4 canales de entrada y 2 clases.</td></tr>
+              <tr><th>Supervisión</th><td>Etiquetas dispersas en bloques de 3 × 3 píxeles; las posiciones sin etiqueta se ignoran con `ignore_index=255`.</td></tr>
+              <tr><th>Pérdida y optimización</th><td>Entropía cruzada ponderada; AdamW, tasa de aprendizaje 3 × 10⁻⁴, `weight_decay=10⁻⁴` y cosine annealing.</td></tr>
+              <tr><th>Entrenamiento</th><td>70 épocas; lote efectivo 8 en GPU (4 imágenes y 2 pasos de acumulación); mejor checkpoint seleccionado por F1 de validación.</td></tr>
+              <tr><th>Aumentos</th><td>Rotaciones de 90°, volteo horizontal y brillo de bandas RGB multiplicado por un factor entre 0,75 y 1,25.</td></tr>
+              <tr><th>Resultado de referencia</th><td>Mejor F1 de validación 0,8926 en la época 12; en prueba, F1 0,8305 en puntos y 0,7712 por píxel.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </details>
     </section>
 
-    <section>
+    <section id="proceso">
       <h2>Qué se hizo, paso a paso</h2>
+      <p>La idea general fue ir de una imagen grande a una predicción que se pueda comparar con ejemplos revisados por una persona:</p>
+      <div class="flow" aria-label="Resumen visual del proceso">
+        <div><strong>Foto aérea</strong><span>La ciudad desde arriba</span></div>
+        <div><strong>Mosaicos y recortes</strong><span>Partes manejables de la foto</span></div>
+        <div><strong>Puntos y máscaras</strong><span>Ejemplos con respuesta conocida</span></div>
+        <div><strong>Dos métodos</strong><span>Una regla y un modelo aprendido</span></div>
+        <div><strong>Mapa estimado</strong><span>Predicción para el área urbana</span></div>
+      </div>
       <div class="steps">
         <article class="step">
           <h3>Definir la pregunta y las clases</h3>
-          <p>Se estableció una clasificación binaria: dosel y no dosel. El no dosel incluye pasto, vías, techos, suelo y sombras sobre superficies que no son copas. Los casos ambiguos se marcaron como inciertos.</p>
+          <p>Primero se decidió qué debía reconocer el sistema: la copa visible de un árbol o una palma. Pasto, vías, techos y suelo se consideran “no dosel”; los casos imposibles de decidir se marcan “inciertos”.</p>
+          <details><summary>¿Por qué definirlo antes?</summary><p>Sin una regla común, dos personas podrían llamar “árbol” a cosas distintas. La definición guía tanto el etiquetado como la evaluación posterior.</p></details>
         </article>
         <article class="step">
           <h3>Preparar los datos geográficos</h3>
-          <p>Se trabajó con 304 mosaicos de 2.000 × 2.000 píxeles, que cubren aproximadamente 100,28 km² y 16 comunas urbanas. La banda NIR se confirmó mediante sus correlaciones más bajas con las bandas visibles (0,512 con R, 0,602 con G y 0,421 con B).</p>
+          <p>La foto aérea está guardada en 304 mosaicos: piezas grandes del rompecabezas que cubren unos 100 km² y 16 comunas. Cada pieza contiene cuatro valores por píxel: rojo, verde, azul e infrarrojo cercano (NIR).</p>
+          <details><summary>¿Por qué usar NIR además del color normal?</summary><p>Las plantas reflejan mucho NIR, aunque nuestros ojos no lo vean. Ayuda a detectar vegetación, pero el pasto también lo refleja; por eso no basta para identificar copas.</p></details>
         </article>
         <article class="step">
           <h3>Crear recortes y particiones espaciales</h3>
-          <p>Se seleccionaron 184 recortes de 512 × 512 píxeles (unos 164 m por lado), incluyendo ejemplos con pasto y vegetación lisa. El reparto fue 124 para entrenamiento, 35 para validación y 25 para prueba. Los bloques espaciales se mantuvieron separados entre particiones.</p>
+          <p>De los mosaicos se sacaron 184 recortes de 512 × 512 píxeles (unos 164 m por lado). Se separaron en 124 para aprender, 35 para ajustar y 25 para la prueba final.</p>
+          <details><summary>¿Por qué trabajar con recortes y separar por zonas?</summary><p>Los recortes son más fáciles de mostrar y procesar que una foto de toda la ciudad. Separarlos por bloques geográficos evita, en lo posible, que el modelo vea durante el aprendizaje una zona casi idéntica a la que después se usa para probarlo.</p></details>
         </article>
         <article class="step">
           <h3>Etiquetar puntos de referencia</h3>
-          <p>Se ubicaron 25 puntos por recorte y se etiquetaron visualmente en color natural y falso color. De 4.600 puntos, 1.085 son dosel, 3.370 no dosel y 145 inciertos. Los inciertos se excluyen del aprendizaje y de las métricas de clasificación.</p>
+          <p>Una persona revisó 25 lugares de cada recorte y anotó lo que veía. En total: 1.085 puntos de dosel, 3.370 de no dosel y 145 inciertos. Un punto es solo una pequeña muestra, no una etiqueta de toda la imagen.</p>
+          <details><summary>¿Cómo ayudan los puntos al modelo?</summary><p>Le dan ejemplos concretos: “en este lugar sí hay copa” o “aquí no la hay”. Para aprender, el programa extiende cada etiqueta a un cuadrito de 3 × 3 píxeles alrededor del punto; el resto de la imagen no se trata como una respuesta conocida.</p></details>
         </article>
         <article class="step">
           <h3>Crear máscaras completas de prueba</h3>
-          <p>Se delinearon manualmente 25 recortes de prueba con apoyo de CVAT y Segment Anything 3. Las máscaras permiten comparar cada píxel con una referencia, incluidos bordes de copas que no se resuelven con puntos aislados. No se usan para entrenar.</p>
+          <p>En 25 recortes de prueba se dibujó toda el área de las copas. Esa imagen dibujada es la máscara: funciona como una respuesta de referencia para revisar cada píxel. Estas máscaras no se usan para enseñar a la U-Net.</p>
+          <details><summary>¿Por qué no bastan los puntos?</summary><p>Un punto permite revisar solo ese lugar. Una copa puede ocupar miles de píxeles y tener bordes irregulares. La máscara permite ver cuánto se superpone el dibujo del modelo con el dibujo manual en todo el recorte.</p></details>
         </article>
         <article class="step">
           <h3>Calcular la línea base NDVI + Otsu</h3>
-          <p>El NDVI se calculó por píxel con NIR y R. Otsu se ajustó sobre todos los píxeles válidos de los recortes de entrenamiento: 32.505.827 píxeles, con umbral 0,253906. La evaluación se hizo aparte en puntos de validación y prueba. Se añadió la comparación con 0,29.</p>
+          <p>Se calculó NDVI con rojo y NIR. Un valor alto suele indicar vegetación. Otsu escogió automáticamente un umbral de 0,2539 usando 32.505.827 píxeles válidos de los recortes de entrenamiento; luego se comparó con una regla fija de 0,29.</p>
+          <details><summary>¿Qué hace Otsu en términos sencillos?</summary><p>Imagina una fila de valores NDVI, desde bajos hasta altos. Otsu busca un punto de corte que separe lo mejor posible los valores. Por encima del corte marca “vegetación”. No sabe si esa vegetación es un árbol, un arbusto o pasto, así que sirve como método sencillo de comparación.</p></details>
         </article>
         <article class="step">
           <h3>Entrenar la U-Net</h3>
-          <p>La red recibe las cuatro bandas normalizadas con estadísticas del conjunto de entrenamiento. Se usa una U-Net con ResNet-18 preentrenada en ImageNet. La supervisión es dispersa: alrededor de cada punto seguro se marca un bloque de 3 × 3 y el resto se ignora en la pérdida. Se ejecutaron 70 épocas y se conservó el mejor checkpoint de validación.</p>
+          <p>La U-Net observa las cuatro bandas y aprende patrones de las imágenes etiquetadas. Durante el entrenamiento se repiten los ejemplos varias veces (70 épocas). Se guardó la versión que obtuvo el mejor resultado en validación, no necesariamente la última.</p>
+          <details><summary>¿Qué aprende y qué significa “checkpoint”?</summary><p>Puede aprender combinaciones de color, textura y formas del entorno que suelen acompañar a las copas. “Checkpoint” es simplemente un archivo con los parámetros aprendidos hasta una época; aquí se guardó el de la época 12, que tuvo el mejor F1 de validación.</p></details>
         </article>
         <article class="step">
           <h3>Evaluar en puntos y máscaras</h3>
-          <p>En los 601 puntos seguros de prueba se midieron F1, IoU, precisión, sensibilidad y otras métricas. En las máscaras se midieron las mismas métricas por píxel, con 6.553.599 píxeles válidos agregados. Los dos tipos de evaluación son complementarios y no deben confundirse.</p>
+          <p>Se compararon las predicciones con las respuestas manuales reservadas para prueba: primero en 601 puntos y también en todos los píxeles de las 25 máscaras. Así se comprueba tanto si acierta lugares aislados como si dibuja bien el área completa.</p>
+          <details><summary>¿Por qué hay métricas distintas?</summary><p>La evaluación por puntos pregunta si el modelo acertó en los lugares muestreados. La evaluación por máscara pregunta si el área dibujada se parece a la referencia en todo el recorte. No son exactamente el mismo examen; por eso sus F1 pueden diferir.</p></details>
         </article>
         <article class="step">
           <h3>Procesar el mapa de la ciudad</h3>
-          <p>Cada mosaico se dividió en ventanas de 512 × 512. Las probabilidades U-Net se promediaron donde las ventanas se solapan. Se guardaron GeoTIFF de dos bandas y un resumen de cobertura por comuna; el NDVI se conserva como vegetación, no como dosel.</p>
+          <p>Después de las pruebas, el modelo recorrió los mosaicos de toda la zona urbana por ventanas pequeñas. El resultado es una predicción de dosel para cada píxel con información, además de un mapa y porcentajes por comuna.</p>
+          <details><summary>¿Qué quiere decir “porcentaje de píxeles válidos”?</summary><p>Se cuentan solo los píxeles que sí tienen datos de la ortofoto; los espacios sin imagen se dejan fuera del cálculo. Por ejemplo, 28,21 % significa que la U-Net marcó como dosel aproximadamente 28 de cada 100 píxeles válidos del área procesada. Es una estimación del mapa, no un conteo de árboles.</p></details>
         </article>
         <article class="step">
           <h3>Ejecutar el análisis complementario</h3>
-          <p>Se calcularon firmas espectrales, textura local NIR, correlación entre bandas, relación entre densidad del inventario y vegetación, prueba de McNemar, bootstrap agrupado por recorte, IoU individual de las máscaras y tiempo activo de etiquetado.</p>
+          <p>Al final se revisó cómo se comportan los grupos de puntos, dónde se equivoca cada método y cuánto se parecen las predicciones a las máscaras. También se comparó el mapa con el inventario de árboles, que aporta contexto pero no dibuja copas.</p>
+          <details><summary>¿Qué significan McNemar y bootstrap?</summary><p>McNemar compara dos métodos sobre los mismos puntos y mira en cuáles uno acierta y el otro falla. El bootstrap repite la comparación tomando recortes completos como unidades; así se evita fingir que cada píxel es totalmente independiente. En este proyecto la diferencia global no quedó demostrada con claridad.</p></details>
         </article>
       </div>
     </section>
 
-    <section>
+    <section id="resultados">
       <h2>Resultados observados</h2>
       <h3>Evaluación directa sobre el conjunto de prueba</h3>
       <div class="table-wrap">
@@ -245,6 +381,11 @@
           </tbody>
         </table>
       </div>
+        <p class="plain-note">En esta tabla, un número más alto indica mayor coincidencia con las etiquetas de referencia. Los puntajes describen las muestras evaluadas; no son porcentajes de cobertura de toda la ciudad.</p>
+        <details>
+          <summary>¿Cómo leer F1 e IoU sin entrar en fórmulas?</summary>
+          <p>Piensa en un dibujo manual de una copa y en el dibujo del modelo. F1 resume si el modelo encuentra las copas sin marcar demasiadas zonas que no son copas. IoU mide cuánto se superponen los dos dibujos. Si el modelo pinta pasto como árbol, o deja fuera partes de la copa, los puntajes bajan.</p>
+        </details>
       <p>En la evaluación de máscaras, la referencia manual contiene aproximadamente 17,0 % de dosel y la U-Net predijo aproximadamente 23,2 % de los píxeles válidos como dosel. Esto señala una sobreestimación en la muestra de prueba, aunque el F1 de la U-Net es mayor que el de la línea base.</p>
       <figure>
         <img src="../resultados/figuras/curva_entrenamiento.png" alt="Curva de pérdida y F1 de entrenamiento y validación">
@@ -274,16 +415,24 @@
         <li><strong>Máscaras:</strong> U-Net obtuvo IoU mayor en 17 de los 25 recortes; el rendimiento no fue uniforme y NDVI superó a U-Net en algunos recortes.</li>
         <li><strong>Inventario por comuna:</strong> la correlación de Spearman entre árboles registrados por km² y porcentaje de vegetación NDVI fue ρ = 0,503, p = 0,047, con 16 comunas. Es una asociación con vegetación, no una validación de las copas.</li>
       </ul>
+      <details>
+        <summary>¿Qué quiere decir “no significativo al 5 %”?</summary>
+        <p>Es una regla estadística común para decidir si la evidencia es suficientemente clara. El resultado p = 0,059 queda apenas por encima del corte 0,05; por eso no se afirma que la U-Net sea definitivamente superior en toda la ciudad. Tampoco demuestra que ambos métodos sean iguales: indica que esta comparación no resolvió la diferencia con suficiente certeza.</p>
+      </details>
+      <details>
+        <summary>¿Cómo entender la correlación por comuna?</summary>
+        <p>Una correlación de Spearman revisa si dos listas tienden a subir y bajar juntas. Aquí compara la densidad de árboles registrados con la vegetación detectada por NDVI en 16 comunas. Una relación moderada no prueba que una variable cause la otra, ni verifica directamente el dosel.</p>
+      </details>
       <p>El F1 U-Net de 0,825 del análisis complementario proviene de leer predicciones en las teselas del mapa urbano. Puede diferir del 0,8305 de la evaluación directa en recortes porque las predicciones y su agregación espacial no son idénticas.</p>
     </section>
 
-    <section>
+    <section id="interpretacion">
       <h2>Interpretación sencilla</h2>
       <p>NDVI mira principalmente la diferencia entre NIR y rojo: detecta bien vegetación verde, pero no sabe si esa vegetación es un árbol o pasto. La U-Net aprende patrones de las cuatro bandas y de su vecindario; por eso puede reducir falsos positivos en zonas de pasto. La comparación sugiere esa ventaja, pero el resultado global no es concluyente estadísticamente con la muestra y el diseño actuales.</p>
       <p>El 28,21 % de dosel estimado por U-Net y el 33,81 % de vegetación estimada por NDVI responden a preguntas distintas. Además, la U-Net sobreestimó el área frente a las máscaras manuales de prueba, por lo que el valor de ciudad no debe tratarse como una medición exacta ni como un límite garantizado.</p>
     </section>
 
-    <section>
+    <section id="limites">
       <h2>Limitaciones y precauciones</h2>
       <ul>
         <li>Solo 25 recortes tienen máscaras completas y fueron anotados por una persona; no hay evaluación de acuerdo entre anotadores.</li>
@@ -297,6 +446,7 @@
 
     <section>
       <h2>Archivos para explorar</h2>
+      <p>El notebook maestro contiene celdas ejecutables para procesar las etapas en orden. Reutiliza las etiquetas y máscaras manuales existentes, usa el checkpoint actual por defecto y vuelve a generar las métricas y los mapas. No se ejecutó durante la preparación de este informe.</p>
       <ul>
         <li><a href="../resultados/metricas.csv">Métricas de puntos y máscaras</a></li>
         <li><a href="../resultados/area_mascaras.csv">Área manual y estimada por recorte</a></li>
@@ -304,7 +454,7 @@
         <li><a href="../resultados/analisis_complementario.json">Resultados del análisis complementario</a></li>
         <li><a href="../resultados/firmas_por_grupo.csv">Firmas espectrales por grupo</a></li>
         <li><a href="../resultados/iou_por_recorte.csv">IoU de cada recorte con máscara</a></li>
-        <li><a href="guia_maestra.ipynb">Guía maestra de ejecución local</a></li>
+        <li><a href="../guia_maestra.ipynb">Guía maestra de ejecución local</a></li>
         <li><a href="../resultados/Presentaci%C3%B3n%20Final%20Proyecto%20Doseles%20VC.html">Presentación final del proyecto</a></li>
         <li><a href="../LEEME.md">Documento principal del repositorio</a></li>
       </ul>
