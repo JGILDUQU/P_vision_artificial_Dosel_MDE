@@ -11,7 +11,7 @@ Visión por Computador · Universidad Nacional de Colombia, Sede Medellín · 20
 **Completas:** etapas 1 a 4 y 6. La etapa 3 tiene `recortes.csv` y los 184 GeoTIFF; la etapa 4, 4.600 puntos etiquetados. Para la etapa 5 están las 25 máscaras de prueba y sus IDs coinciden exactamente con los 25 recortes de prueba.
 
 **Etapa 6:** ejecutada con los datos completos. Otsu = 0,2539; en los 601 puntos de prueba, F1 = 0,791 con Otsu y 0,800 con el umbral fijo 0,29. Resultados en `resultados/linea_base.csv`.
-**Etapa 7:** pendiente. Existe `modelos/unet_dosel.pt`, pero no `resultados/entrenamiento.csv`; el entrenamiento nuevo debe ejecutarse después de instalar PyTorch con CUDA. La instalación actual es CPU-only (`2.15.0+cpu`), aunque el equipo tiene una GTX 1650 SUPER. El script ya selecciona CUDA automáticamente cuando esté disponible, con precisión mixta y acumulación de gradientes.
+**Etapa 7:** pendiente de volver a entrenar y guardar `resultados/entrenamiento.csv`. PyTorch ya detecta la GTX 1650 SUPER con CUDA 12.8; el script selecciona la GPU automáticamente, usa precisión mixta y acumula gradientes para mantener un lote efectivo de 8 en los 4 GB de memoria.
 **Pendientes:** implementar y ejecutar la evaluación de la etapa 8; implementar y ejecutar el mapa de la etapa 9; completar el informe de la etapa 10. Los scripts de las etapas 8 y 9 todavía contienen funciones sin implementar.
 
 **Dependencias.** La etapa 6 ya está terminada. La etapa 7 solo requiere instalar PyTorch con soporte CUDA y volver a entrenar. La etapa 8 requiere implementar el evaluador y tener las etapas 6 y 7 listas; las máscaras y sus IDs ya están verificados. La etapa 9 requiere el modelo de la etapa 7, el umbral NDVI y los mosaicos.
@@ -183,7 +183,7 @@ Modelo y entrenamiento:
 - [ ] `smp.Unet(encoder_name="resnet18", encoder_weights="imagenet", in_channels=4, classes=2)`. La librería adapta la primera capa a 4 bandas
 - [ ] Pérdida: `CrossEntropyLoss(ignore_index=255, weight=[1, w])`, con w = no dosel / dosel en entrenamiento (≈ 3,1). Así la pérdida solo se calcula en los puntos
 - [ ] Optimizador AdamW, lr = 3e-4, weight decay = 1e-4, con *cosine annealing*
-- [ ] Lote de 8 y entre 60 y 80 épocas. El tiempo depende del hardware local
+- [ ] Lote efectivo de 8 (lote 4 con acumulación de 2 pasos en la GTX de 4 GB) y entre 60 y 80 épocas. El tiempo depende del hardware local
 - [ ] Al final de cada época: F1 e IoU en los puntos de validación, con dosel si la probabilidad es > 0,5
 - [ ] Guardar el modelo de **mejor F1 en validación** en `modelos/unet_dosel.pt`, junto con media, desviación y encoder
 - [ ] Guardar `resultados/entrenamiento.csv` (época, pérdida, F1 val, IoU val) y la curva en `resultados/figuras/curva_entrenamiento.png`
