@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explicación metodológica y resultados del proyecto de detección de dosel arbóreo urbano en Medellín.">
+  <title>Dosel urbano de Medellín | Informe metodológico</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #1d2b24;
+      --muted: #52645a;
+      --green: #2f7350;
+      --green-dark: #1d4b35;
+      --green-pale: #eaf2ec;
+      --gold: #bd8a39;
+      --paper: #ffffff;
+      --background: #f2f5f1;
+      --line: #dce5dd;
+      --warning: #fff4dc;
+      font-family: "Segoe UI", Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--background);
+      color: var(--ink);
+      line-height: 1.65;
+    }
+    header {
+      padding: 4.5rem max(calc((100vw - 1100px) / 2), 1.25rem) 3.5rem;
+      color: #fff;
+      background: linear-gradient(125deg, #173b2b, #34764f);
+    }
+    header p { max-width: 760px; color: #e1eee4; }
+    header h1 {
+      max-width: 850px;
+      margin: .35rem 0 1rem;
+      font-size: clamp(2.2rem, 5vw, 4rem);
+      line-height: 1.08;
+    }
+    .eyebrow {
+      text-transform: uppercase;
+      letter-spacing: .12em;
+      font-size: .78rem;
+      font-weight: 700;
+    }
+    main { max-width: 1100px; margin: auto; padding: 2rem 1.25rem 5rem; }
+    section {
+      margin: 1.5rem 0;
+      padding: clamp(1.25rem, 3vw, 2rem);
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      box-shadow: 0 8px 26px rgba(30, 55, 39, .045);
+    }
+    h2 { margin: 0 0 1rem; color: var(--green-dark); font-size: 1.65rem; }
+    h3 { margin: 1.35rem 0 .4rem; color: var(--green-dark); }
+    p { margin: .5rem 0 1rem; }
+    a { color: var(--green-dark); }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: .85rem;
+    }
+    .card {
+      padding: 1rem;
+      background: var(--green-pale);
+      border-radius: 12px;
+    }
+    .card strong { display: block; color: var(--green-dark); font-size: 1.45rem; }
+    .card span { color: var(--muted); font-size: .92rem; }
+    .summary {
+      border-left: 4px solid var(--gold);
+      padding: .8rem 1rem;
+      background: #fbf8f0;
+      border-radius: 0 10px 10px 0;
+    }
+    .steps { counter-reset: step; }
+    .step {
+      position: relative;
+      margin: 1.1rem 0;
+      padding: .15rem 0 .2rem 3.2rem;
+      border-bottom: 1px solid var(--line);
+    }
+    .step:last-child { border-bottom: 0; }
+    .step::before {
+      counter-increment: step;
+      content: counter(step, decimal-leading-zero);
+      position: absolute;
+      left: 0;
+      top: .1rem;
+      display: grid;
+      width: 2.3rem;
+      height: 2.3rem;
+      place-items: center;
+      color: white;
+      background: var(--green);
+      border-radius: 50%;
+      font-weight: 700;
+      font-size: .82rem;
+    }
+    .step h3 { margin-top: 0; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+    th, td { padding: .7rem .75rem; border-bottom: 1px solid var(--line); text-align: left; }
+    th { color: var(--green-dark); background: #f3f7f3; }
+    figure { margin: 1.2rem 0; }
+    figure img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+    }
+    figcaption { margin-top: .45rem; color: var(--muted); font-size: .9rem; }
+    .caveat {
+      padding: 1rem 1.1rem;
+      background: var(--warning);
+      border-radius: 10px;
+    }
+    code {
+      padding: .12rem .32rem;
+      background: #f0f3f0;
+      border-radius: 4px;
+      font-family: Consolas, monospace;
+    }
+    footer { padding: 1.5rem; color: var(--muted); text-align: center; }
+    @media (max-width: 600px) {
+      header { padding-top: 3rem; }
+      th, td { padding: .55rem; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="eyebrow">Visión por Computador · Medellín · 2026-2</div>
+    <h1>Cómo se construyó y evaluó el mapa de dosel urbano</h1>
+    <p>Un recorrido desde la ortofoto de cuatro bandas hasta la comparación entre NDVI, U-Net y las referencias manuales.</p>
+  </header>
+
+  <main>
+    <section>
+      <h2>El proyecto en un vistazo</h2>
+      <div class="grid">
+        <div class="card"><strong>304</strong><span>mosaicos de ortofoto procesados</span></div>
+        <div class="card"><strong>184</strong><span>recortes para el conjunto etiquetado</span></div>
+        <div class="card"><strong>4.600</strong><span>puntos manuales; 25 máscaras completas</span></div>
+        <div class="card"><strong>28,21 %</strong><span>dosel estimado por U-Net en píxeles válidos</span></div>
+      </div>
+      <p class="summary"><strong>En una frase:</strong> la U-Net supera a NDVI + Otsu en las métricas de los puntos y máscaras de prueba; aun así, la comparación estadística complementaria no confirma una diferencia global al 5 %, y la estimación urbana debe interpretarse con cautela.</p>
+    </section>
+
+    <section>
+      <h2>Resumen ejecutivo</h2>
+      <div class="table-wrap">
+        <table>
+          <tbody>
+            <tr><th>Problema</th><td>Separar copas de árboles y palmas de pasto, sombras y superficies construidas.</td></tr>
+            <tr><th>Datos de entrada</th><td>Ortofoto Medellín 2024, bandas R, G, B y NIR, procesada a 32 cm/píxel en EPSG:9377.</td></tr>
+            <tr><th>Línea base</th><td>NDVI = (NIR − R) / (NIR + R), clasificado con Otsu (umbral 0,2539); se compara también el umbral fijo 0,29.</td></tr>
+            <tr><th>Modelo</th><td>U-Net con encoder ResNet-18, cuatro bandas de entrada y dos clases de salida.</td></tr>
+            <tr><th>Entrenamiento</th><td>124 recortes de entrenamiento y 35 de validación; 70 épocas, checkpoint elegido por F1 de validación. El mejor resultado registrado fue 0,8926 en la época 12.</td></tr>
+            <tr><th>Resultado en prueba</th><td>F1 U-Net: 0,8305 en puntos y 0,7712 por píxel. NDVI + Otsu: 0,7910 y 0,7072, respectivamente.</td></tr>
+            <tr><th>Mapa urbano</th><td>La U-Net estima 28,21 % de dosel; NDVI estima 33,81 % de vegetación. Son magnitudes distintas.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>La variable de interés es la proyección de las copas sobre el terreno, no simplemente la presencia de vegetación. NDVI responde a la vegetación verde y puede marcar pasto; la U-Net puede usar además textura y contexto espacial.</p>
+      <h3>Ficha resumida: variables y configuración del modelo</h3>
+      <div class="table-wrap">
+        <table>
+          <tbody>
+            <tr><th>Variables espectrales</th><td>R, G, B y NIR; NDVI = (NIR − R) / (NIR + R); textura local NIR como desviación estándar en una ventana de 9 × 9 píxeles.</td></tr>
+            <tr><th>Comparadores</th><td>NDVI con Otsu (0,253906) y NDVI con umbral fijo 0,29.</td></tr>
+            <tr><th>Arquitectura</th><td>U-Net, encoder ResNet-18 preentrenado en ImageNet, 4 canales de entrada y 2 clases.</td></tr>
+            <tr><th>Supervisión</th><td>Etiquetas dispersas en bloques de 3 × 3 píxeles; las posiciones sin etiqueta se ignoran con `ignore_index=255`.</td></tr>
+            <tr><th>Pérdida y optimización</th><td>Entropía cruzada ponderada; AdamW, tasa de aprendizaje 3 × 10⁻⁴, `weight_decay=10⁻⁴` y cosine annealing.</td></tr>
+            <tr><th>Entrenamiento</th><td>70 épocas; lote efectivo 8 en GPU (4 imágenes y 2 pasos de acumulación); mejor checkpoint seleccionado por F1 de validación.</td></tr>
+            <tr><th>Aumentos</th><td>Rotaciones de 90°, volteo horizontal y brillo de bandas RGB multiplicado por un factor entre 0,75 y 1,25.</td></tr>
+            <tr><th>Resultado de referencia</th><td>Mejor F1 de validación 0,8926 en la época 12; en prueba, F1 0,8305 en puntos y 0,7712 por píxel.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section>
+      <h2>Qué se hizo, paso a paso</h2>
+      <div class="steps">
+        <article class="step">
+          <h3>Definir la pregunta y las clases</h3>
+          <p>Se estableció una clasificación binaria: dosel y no dosel. El no dosel incluye pasto, vías, techos, suelo y sombras sobre superficies que no son copas. Los casos ambiguos se marcaron como inciertos.</p>
+        </article>
+        <article class="step">
+          <h3>Preparar los datos geográficos</h3>
+          <p>Se trabajó con 304 mosaicos de 2.000 × 2.000 píxeles, que cubren aproximadamente 100,28 km² y 16 comunas urbanas. La banda NIR se confirmó mediante sus correlaciones más bajas con las bandas visibles (0,512 con R, 0,602 con G y 0,421 con B).</p>
+        </article>
+        <article class="step">
+          <h3>Crear recortes y particiones espaciales</h3>
+          <p>Se seleccionaron 184 recortes de 512 × 512 píxeles (unos 164 m por lado), incluyendo ejemplos con pasto y vegetación lisa. El reparto fue 124 para entrenamiento, 35 para validación y 25 para prueba. Los bloques espaciales se mantuvieron separados entre particiones.</p>
+        </article>
+        <article class="step">
+          <h3>Etiquetar puntos de referencia</h3>
+          <p>Se ubicaron 25 puntos por recorte y se etiquetaron visualmente en color natural y falso color. De 4.600 puntos, 1.085 son dosel, 3.370 no dosel y 145 inciertos. Los inciertos se excluyen del aprendizaje y de las métricas de clasificación.</p>
+        </article>
+        <article class="step">
+          <h3>Crear máscaras completas de prueba</h3>
+          <p>Se delinearon manualmente 25 recortes de prueba con apoyo de CVAT y Segment Anything 3. Las máscaras permiten comparar cada píxel con una referencia, incluidos bordes de copas que no se resuelven con puntos aislados. No se usan para entrenar.</p>
+        </article>
+        <article class="step">
+          <h3>Calcular la línea base NDVI + Otsu</h3>
+          <p>El NDVI se calculó por píxel con NIR y R. Otsu se ajustó sobre todos los píxeles válidos de los recortes de entrenamiento: 32.505.827 píxeles, con umbral 0,253906. La evaluación se hizo aparte en puntos de validación y prueba. Se añadió la comparación con 0,29.</p>
+        </article>
+        <article class="step">
+          <h3>Entrenar la U-Net</h3>
+          <p>La red recibe las cuatro bandas normalizadas con estadísticas del conjunto de entrenamiento. Se usa una U-Net con ResNet-18 preentrenada en ImageNet. La supervisión es dispersa: alrededor de cada punto seguro se marca un bloque de 3 × 3 y el resto se ignora en la pérdida. Se ejecutaron 70 épocas y se conservó el mejor checkpoint de validación.</p>
+        </article>
+        <article class="step">
+          <h3>Evaluar en puntos y máscaras</h3>
+          <p>En los 601 puntos seguros de prueba se midieron F1, IoU, precisión, sensibilidad y otras métricas. En las máscaras se midieron las mismas métricas por píxel, con 6.553.599 píxeles válidos agregados. Los dos tipos de evaluación son complementarios y no deben confundirse.</p>
+        </article>
+        <article class="step">
+          <h3>Procesar el mapa de la ciudad</h3>
+          <p>Cada mosaico se dividió en ventanas de 512 × 512. Las probabilidades U-Net se promediaron donde las ventanas se solapan. Se guardaron GeoTIFF de dos bandas y un resumen de cobertura por comuna; el NDVI se conserva como vegetación, no como dosel.</p>
+        </article>
+        <article class="step">
+          <h3>Ejecutar el análisis complementario</h3>
+          <p>Se calcularon firmas espectrales, textura local NIR, correlación entre bandas, relación entre densidad del inventario y vegetación, prueba de McNemar, bootstrap agrupado por recorte, IoU individual de las máscaras y tiempo activo de etiquetado.</p>
+        </article>
+      </div>
+    </section>
+
+    <section>
+      <h2>Resultados observados</h2>
+      <h3>Evaluación directa sobre el conjunto de prueba</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Método</th><th>F1 en puntos</th><th>IoU en puntos</th><th>F1 por píxel</th><th>IoU por píxel</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>NDVI + Otsu</td><td>0,7910</td><td>0,6543</td><td>0,7072</td><td>0,5470</td></tr>
+            <tr><td>NDVI, umbral 0,29</td><td>0,8000</td><td>0,6667</td><td>0,7137</td><td>0,5549</td></tr>
+            <tr><td>U-Net</td><td>0,8305</td><td>0,7101</td><td>0,7712</td><td>0,6277</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>En la evaluación de máscaras, la referencia manual contiene aproximadamente 17,0 % de dosel y la U-Net predijo aproximadamente 23,2 % de los píxeles válidos como dosel. Esto señala una sobreestimación en la muestra de prueba, aunque el F1 de la U-Net es mayor que el de la línea base.</p>
+      <figure>
+        <img src="../resultados/figuras/curva_entrenamiento.png" alt="Curva de pérdida y F1 de entrenamiento y validación">
+        <figcaption>La época con mejor F1 de validación fue la 12; el checkpoint guardado corresponde al mejor resultado, no necesariamente a la última época.</figcaption>
+      </figure>
+      <figure>
+        <img src="../resultados/figuras/firmas_ndvi.png" alt="Firmas espectrales y distribución de NDVI por grupo">
+        <figcaption>Firmas y distribuciones de los puntos seguros. La distribución del pasto se solapa con la del dosel en NDVI.</figcaption>
+      </figure>
+      <figure>
+        <img src="../resultados/figuras/mapa_dosel.png" alt="Mapa de cobertura de dosel U-Net y vegetación NDVI para Medellín">
+        <figcaption>Estimaciones urbanas: 28,21 % de dosel U-Net y 33,81 % de vegetación NDVI sobre los píxeles válidos.</figcaption>
+      </figure>
+      <figure>
+        <img src="../resultados/figuras/dosel_por_comuna.png" alt="Porcentaje estimado de dosel y vegetación por comuna">
+        <figcaption>La cobertura estimada varía entre comunas. El valor NDVI representa vegetación y no debe interpretarse como cobertura de copas.</figcaption>
+      </figure>
+    </section>
+
+    <section>
+      <h2>Qué aporta el análisis complementario</h2>
+      <ul>
+        <li><strong>Confusión entre pasto y dosel:</strong> la mediana NDVI fue 0,581 en dosel y 0,442 en pasto; 96,0 % de los puntos de dosel y 71,8 % de pasto superaron el umbral Otsu. El NDVI por sí solo tiene dificultades para separar ambos grupos.</li>
+        <li><strong>Subconjunto con pasto en validación:</strong> sobre 218 puntos, la precisión fue 0,413 con NDVI y 0,888 con U-Net. Este resultado es exploratorio y puede ser optimista porque el subconjunto forma parte de validación.</li>
+        <li><strong>Prueba de McNemar en puntos del mapa:</strong> 31 aciertos exclusivos de U-Net frente a 17 exclusivos de NDVI; p = 0,059. La diferencia no alcanza el umbral convencional de 0,05.</li>
+        <li><strong>Bootstrap por recorte:</strong> en 5.000 remuestreos, el intervalo de 95 % para la diferencia F1 (U-Net menos NDVI) fue [−0,014; 0,073]. El 92,4 % de las diferencias remuestreadas fue positivo, pero el intervalo incluye cero.</li>
+        <li><strong>Máscaras:</strong> U-Net obtuvo IoU mayor en 17 de los 25 recortes; el rendimiento no fue uniforme y NDVI superó a U-Net en algunos recortes.</li>
+        <li><strong>Inventario por comuna:</strong> la correlación de Spearman entre árboles registrados por km² y porcentaje de vegetación NDVI fue ρ = 0,503, p = 0,047, con 16 comunas. Es una asociación con vegetación, no una validación de las copas.</li>
+      </ul>
+      <p>El F1 U-Net de 0,825 del análisis complementario proviene de leer predicciones en las teselas del mapa urbano. Puede diferir del 0,8305 de la evaluación directa en recortes porque las predicciones y su agregación espacial no son idénticas.</p>
+    </section>
+
+    <section>
+      <h2>Interpretación sencilla</h2>
+      <p>NDVI mira principalmente la diferencia entre NIR y rojo: detecta bien vegetación verde, pero no sabe si esa vegetación es un árbol o pasto. La U-Net aprende patrones de las cuatro bandas y de su vecindario; por eso puede reducir falsos positivos en zonas de pasto. La comparación sugiere esa ventaja, pero el resultado global no es concluyente estadísticamente con la muestra y el diseño actuales.</p>
+      <p>El 28,21 % de dosel estimado por U-Net y el 33,81 % de vegetación estimada por NDVI responden a preguntas distintas. Además, la U-Net sobreestimó el área frente a las máscaras manuales de prueba, por lo que el valor de ciudad no debe tratarse como una medición exacta ni como un límite garantizado.</p>
+    </section>
+
+    <section>
+      <h2>Limitaciones y precauciones</h2>
+      <ul>
+        <li>Solo 25 recortes tienen máscaras completas y fueron anotados por una persona; no hay evaluación de acuerdo entre anotadores.</li>
+        <li>La partición de prueba no incluye los recortes identificados como pasto; ese análisis se informa en validación y no es una prueba independiente.</li>
+        <li>La resolución de 32 cm puede perder copas pequeñas, y las sombras, los bordes y el rastrojo generan errores.</li>
+        <li>El inventario registra ubicaciones de árboles y no sus copas; además, se concentra principalmente en espacio público.</li>
+        <li>La correlación por comuna usa solo 16 observaciones y vegetación NDVI, por lo que no debe interpretarse causalmente ni como validación directa del dosel.</li>
+      </ul>
+      <p class="caveat"><strong>Sobre los números:</strong> la etapa 8 evalúa directamente las imágenes recortadas; el análisis complementario lee las predicciones del mapa. Por ello, algunos valores de F1 difieren en milésimas. Para las métricas de prueba directa, consulta <code>resultados/metricas.csv</code>; para el análisis del mapa, consulta <code>resultados/analisis_complementario.json</code>.</p>
+    </section>
+
+    <section>
+      <h2>Archivos para explorar</h2>
+      <ul>
+        <li><a href="../resultados/metricas.csv">Métricas de puntos y máscaras</a></li>
+        <li><a href="../resultados/area_mascaras.csv">Área manual y estimada por recorte</a></li>
+        <li><a href="../resultados/dosel_por_comuna.csv">Cobertura e inventario por comuna</a></li>
+        <li><a href="../resultados/analisis_complementario.json">Resultados del análisis complementario</a></li>
+        <li><a href="../resultados/firmas_por_grupo.csv">Firmas espectrales por grupo</a></li>
+        <li><a href="../resultados/iou_por_recorte.csv">IoU de cada recorte con máscara</a></li>
+        <li><a href="guia_maestra.ipynb">Guía maestra de ejecución local</a></li>
+        <li><a href="../resultados/Presentaci%C3%B3n%20Final%20Proyecto%20Doseles%20VC.html">Presentación final del proyecto</a></li>
+        <li><a href="../LEEME.md">Documento principal del repositorio</a></li>
+      </ul>
+    </section>
+  </main>
+  <footer>Proyecto de detección del dosel arbóreo urbano de Medellín · Universidad Nacional de Colombia, Sede Medellín</footer>
+</body>
+</html>

@@ -1,0 +1,225 @@
+{
+ "umbral_otsu": 0.253906,
+ "correlacion_bandas": [
+  [
+   1.0,
+   0.931,
+   0.923,
+   0.512
+  ],
+  [
+   0.931,
+   1.0,
+   0.965,
+   0.602
+  ],
+  [
+   0.923,
+   0.965,
+   1.0,
+   0.421
+  ],
+  [
+   0.512,
+   0.602,
+   0.421,
+   1.0
+  ]
+ ],
+ "inventario": {
+  "spearman_rho": 0.5029411764705883,
+  "spearman_p": 0.04706314046727303,
+  "comunas": [
+   {
+    "nombre_comuna": "POPULAR",
+    "arboles_km2": 687.49,
+    "vegetacion_ndvi_pct": 23.65
+   },
+   {
+    "nombre_comuna": "ARANJUEZ",
+    "arboles_km2": 1376.18,
+    "vegetacion_ndvi_pct": 21.56
+   },
+   {
+    "nombre_comuna": "DOCE DE OCTUBRE",
+    "arboles_km2": 1749.85,
+    "vegetacion_ndvi_pct": 16.51
+   },
+   {
+    "nombre_comuna": "MANRIQUE",
+    "arboles_km2": 512.27,
+    "vegetacion_ndvi_pct": 26.07
+   },
+   {
+    "nombre_comuna": "LA AMERICA",
+    "arboles_km2": 1739.08,
+    "vegetacion_ndvi_pct": 27.57
+   },
+   {
+    "nombre_comuna": "ROBLEDO",
+    "arboles_km2": 2379.93,
+    "vegetacion_ndvi_pct": 44.15
+   },
+   {
+    "nombre_comuna": "CASTILLA",
+    "arboles_km2": 1944.25,
+    "vegetacion_ndvi_pct": 28.59
+   },
+   {
+    "nombre_comuna": "LA CANDELARIA",
+    "arboles_km2": 2771.07,
+    "vegetacion_ndvi_pct": 21.12
+   },
+   {
+    "nombre_comuna": "VILLA HERMOSA",
+    "arboles_km2": 1795.2,
+    "vegetacion_ndvi_pct": 34.38
+   },
+   {
+    "nombre_comuna": "BUENOS AIRES",
+    "arboles_km2": 2214.41,
+    "vegetacion_ndvi_pct": 43.21
+   },
+   {
+    "nombre_comuna": "EL POBLADO",
+    "arboles_km2": 2297.64,
+    "vegetacion_ndvi_pct": 53.03
+   },
+   {
+    "nombre_comuna": "GUAYABAL",
+    "arboles_km2": 1453.4,
+    "vegetacion_ndvi_pct": 33.79
+   },
+   {
+    "nombre_comuna": "BELEN",
+    "arboles_km2": 2352.59,
+    "vegetacion_ndvi_pct": 34.9
+   },
+   {
+    "nombre_comuna": "SANTA CRUZ",
+    "arboles_km2": 696.99,
+    "vegetacion_ndvi_pct": 13.21
+   },
+   {
+    "nombre_comuna": "LAURELES",
+    "arboles_km2": 1845.61,
+    "vegetacion_ndvi_pct": 28.94
+   },
+   {
+    "nombre_comuna": "SAN JAVIER",
+    "arboles_km2": 1373.05,
+    "vegetacion_ndvi_pct": 31.06
+   }
+  ],
+  "arboles": 189263,
+  "especies_distintas": 654,
+  "especies_frecuentes": [
+   [
+    "Mango",
+    5773
+   ],
+   [
+    "Guayacán amarillo",
+    5273
+   ],
+   [
+    "Urapán",
+    3838
+   ],
+   [
+    "Acacia blanca",
+    3784
+   ],
+   [
+    "Guayabo",
+    3533
+   ]
+  ]
+ },
+ "prueba": {
+  "ndvi": {
+   "n": 601,
+   "exactitud": 0.9068219633943427,
+   "precision": 0.6666666666666666,
+   "sensibilidad": 0.9724770642201835,
+   "F1": 0.7910447761194029,
+   "IoU": 0.654320987654321,
+   "kappa": 0.733746815815705,
+   "TN": 439.0,
+   "FP": 53.0,
+   "FN": 3.0,
+   "TP": 106.0
+  },
+  "unet": {
+   "n": 601,
+   "exactitud": 0.930116472545757,
+   "precision": 0.7557251908396947,
+   "sensibilidad": 0.908256880733945,
+   "F1": 0.825,
+   "IoU": 0.7021276595744681,
+   "kappa": 0.7817983783129614,
+   "TN": 460.0,
+   "FP": 32.0,
+   "FN": 10.0,
+   "TP": 99.0
+  },
+  "mcnemar": {
+   "solo_ndvi": 17,
+   "solo_unet": 31,
+   "p": 0.05946337525377034
+  },
+  "bootstrap": {
+   "repeticiones": 5000,
+   "ic95_f1_ndvi": [
+    0.7232429747374397,
+    0.8592606675116181
+   ],
+   "ic95_f1_unet": [
+    0.7604166666666666,
+    0.8783118231716361
+   ],
+   "ic95_diferencia": [
+    -0.014232575884267375,
+    0.07315670571894277
+   ],
+   "fraccion_diferencia_positiva": 0.9242
+  }
+ },
+ "validacion_pasto": {
+  "ndvi": {
+   "n": 218,
+   "exactitud": 0.4908256880733945,
+   "precision": 0.4126984126984127,
+   "sensibilidad": 1.0,
+   "F1": 0.5842696629213483,
+   "IoU": 0.4126984126984127,
+   "kappa": 0.15750992270733233,
+   "TN": 29.0,
+   "FP": 111.0,
+   "FN": 0.0,
+   "TP": 78.0
+  },
+  "unet": {
+   "n": 218,
+   "exactitud": 0.926605504587156,
+   "precision": 0.8875,
+   "sensibilidad": 0.9102564102564102,
+   "F1": 0.8987341772151899,
+   "IoU": 0.8160919540229885,
+   "kappa": 0.8411946822072482,
+   "TN": 131.0,
+   "FP": 9.0,
+   "FN": 7.0,
+   "TP": 71.0
+  }
+ },
+ "mascaras": {
+  "recortes": 25,
+  "unet_mayor_iou": 17
+ },
+ "etiquetado": {
+  "horas_activas": 3.1825,
+  "segundos_por_punto_mediana": 1.0,
+  "dias": 3
+ }
+}
