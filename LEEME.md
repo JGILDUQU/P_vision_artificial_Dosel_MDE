@@ -8,13 +8,15 @@ Visión por Computador · Universidad Nacional de Colombia, Sede Medellín · 20
 
 ## Estado actual
 
-**Completas:** etapas 1 a 4 y 6. La etapa 3 tiene `recortes.csv` y los 184 GeoTIFF; la etapa 4, 4.600 puntos etiquetados. Para la etapa 5 están las 25 máscaras de prueba y sus IDs coinciden exactamente con los 25 recortes de prueba.
+**Completas:** etapas 1 a 9. La etapa 3 tiene `recortes.csv` y los 184 GeoTIFF; la etapa 4, 4.600 puntos etiquetados. Para la etapa 5 están las 25 máscaras de prueba y sus IDs coinciden exactamente con los 25 recortes de prueba.
 
 **Etapa 6:** ejecutada con los datos completos. Otsu = 0,2539; en los 601 puntos de prueba, F1 = 0,791 con Otsu y 0,800 con el umbral fijo 0,29. Resultados en `resultados/linea_base.csv`.
-**Etapa 7:** pendiente de volver a entrenar y guardar `resultados/entrenamiento.csv`. PyTorch ya detecta la GTX 1650 SUPER con CUDA 12.8; el script selecciona la GPU automáticamente, usa precisión mixta y acumula gradientes para mantener un lote efectivo de 8 en los 4 GB de memoria.
-**Pendientes:** implementar y ejecutar la evaluación de la etapa 8; implementar y ejecutar el mapa de la etapa 9; completar el informe de la etapa 10. Los scripts de las etapas 8 y 9 todavía contienen funciones sin implementar.
+**Etapa 7:** completada en la GTX 1650 SUPER con CUDA 12.8: 70 épocas; mejor F1 de validación = 0,893 en la época 12. Modelo, historial y curva guardados.
+**Etapa 8:** evaluación real completada en los 601 puntos y 25 máscaras. F1 U-Net = 0,831 en puntos y 0,771 por píxel; NDVI-Otsu = 0,791 y 0,707, respectivamente. El conjunto de prueba no contiene recortes marcados como `pasto`, así que no hay métrica de ese subgrupo.
+**Etapa 9:** completada en los 304 mosaicos. Se generaron los GeoTIFF, métricas de las 16 comunas, validación del inventario y mapas. El total urbano estimado por U-Net es 28,21 % de píxeles válidos; el NDVI estima 33,81 %.
+**Pendiente:** completar la etapa 10 con los resultados finales.
 
-**Dependencias.** La etapa 6 ya está terminada. La etapa 7 solo requiere instalar PyTorch con soporte CUDA y volver a entrenar. La etapa 8 requiere implementar el evaluador y tener las etapas 6 y 7 listas; las máscaras y sus IDs ya están verificados. La etapa 9 requiere el modelo de la etapa 7, el umbral NDVI y los mosaicos.
+**Nota de inferencia:** las etapas 8 y 9 usan precisión completa sobre CUDA. La precisión mixta produjo valores NaN en algunos recortes de prueba, así que se desactivó para obtener predicciones válidas. El inventario contiene un registro de “La Madera” sin polígono de comuna, que se excluye; “Laureles Estadio” se asigna a “Laureles”.
 
 Cada tarea terminada se marca con `[x]`, y esta sección se actualiza.
 
@@ -174,43 +176,45 @@ Las máscaras permiten evaluar por píxel todo el recorte, incluidos los bordes 
 **Produce:** `modelos/unet_dosel.pt`, `resultados/entrenamiento.csv` y la curva de entrenamiento.
 
 Datos de entrada:
-- [ ] Recortes de entrenamiento (124) y validación (35). Los de prueba no se usan en esta etapa
-- [ ] Imagen de entrada: las 4 bandas divididas por 255 y normalizadas con la media y la desviación estándar de cada banda, calculadas solo en entrenamiento. Se guardan junto con el modelo
-- [ ] Etiqueta dispersa: matriz de 512 × 512 llena con 255 (se ignora). En cada punto se marca un bloque de 3 × 3 píxeles alrededor de (`py`, `px`) con 1 si es dosel y 0 si es no dosel. Los inciertos no se marcan
-- [ ] Aumentos solo en entrenamiento: rotaciones de 90°, volteo horizontal y variación de brillo y contraste en las bandas RGB (factor entre 0,75 y 1,25), para simular sombras y cambios de luz. Las rotaciones y volteos se aplican igual a la imagen y a la etiqueta
+- [x] Recortes de entrenamiento (124) y validación (35). Los de prueba no se usan en esta etapa
+- [x] Imagen de entrada: las 4 bandas divididas por 255 y normalizadas con la media y la desviación estándar de cada banda, calculadas solo en entrenamiento. Se guardan junto con el modelo
+- [x] Etiqueta dispersa: matriz de 512 × 512 llena con 255 (se ignora). En cada punto se marca un bloque de 3 × 3 píxeles alrededor de (`py`, `px`) con 1 si es dosel y 0 si es no dosel. Los inciertos no se marcan
+- [x] Aumentos solo en entrenamiento: rotaciones de 90°, volteo horizontal y variación de brillo en las bandas RGB (factor entre 0,75 y 1,25), para simular cambios de luz. Las rotaciones y volteos se aplican igual a la imagen y a la etiqueta
 
 Modelo y entrenamiento:
-- [ ] `smp.Unet(encoder_name="resnet18", encoder_weights="imagenet", in_channels=4, classes=2)`. La librería adapta la primera capa a 4 bandas
-- [ ] Pérdida: `CrossEntropyLoss(ignore_index=255, weight=[1, w])`, con w = no dosel / dosel en entrenamiento (≈ 3,1). Así la pérdida solo se calcula en los puntos
-- [ ] Optimizador AdamW, lr = 3e-4, weight decay = 1e-4, con *cosine annealing*
-- [ ] Lote efectivo de 8 (lote 4 con acumulación de 2 pasos en la GTX de 4 GB) y entre 60 y 80 épocas. El tiempo depende del hardware local
-- [ ] Al final de cada época: F1 e IoU en los puntos de validación, con dosel si la probabilidad es > 0,5
-- [ ] Guardar el modelo de **mejor F1 en validación** en `modelos/unet_dosel.pt`, junto con media, desviación y encoder
-- [ ] Guardar `resultados/entrenamiento.csv` (época, pérdida, F1 val, IoU val) y la curva en `resultados/figuras/curva_entrenamiento.png`
+- [x] `smp.Unet(encoder_name="resnet18", encoder_weights="imagenet", in_channels=4, classes=2)`. La librería adapta la primera capa a 4 bandas
+- [x] Pérdida: `CrossEntropyLoss(ignore_index=255, weight=[1, w])`, con w = no dosel / dosel en entrenamiento (≈ 3,1). Así la pérdida solo se calcula en los puntos
+- [x] Optimizador AdamW, lr = 3e-4, weight decay = 1e-4, con *cosine annealing*
+- [x] Lote efectivo de 8 (lote 4 con acumulación de 2 pasos en la GTX de 4 GB) y 70 épocas
+- [x] Al final de cada época: F1 e IoU en los puntos de validación, con dosel si la probabilidad es > 0,5
+- [x] Guardar el modelo de **mejor F1 en validación** en `modelos/unet_dosel.pt`, junto con media, desviación y encoder
+- [x] Guardar `resultados/entrenamiento.csv` (época, pérdida, F1 val, IoU val) y la curva en `resultados/figuras/curva_entrenamiento.png`
 - [ ] Opcional: curva de aprendizaje, ejecutando `python codigo/entrenar_unet.py --curva-aprendizaje`; compara el F1 de validación con 25 %, 50 % y 100 % de los recortes de entrenamiento
 
 ### 8. Evaluación
 **Requiere:** salidas de las etapas 6 y 7 para la evaluación con puntos, y las máscaras de la etapa 5 para la evaluación por píxel.  
 **Produce:** `codigo/evaluar.py`, `resultados/metricas.csv`, `resultados/figuras/comparacion_*.png`.
 
-- [ ] Predicción de los dos métodos en los 25 recortes de prueba
-- [ ] Métricas en los 601 puntos de prueba seguros (109 dosel, 492 no dosel): exactitud, precisión, sensibilidad, F1, IoU, kappa y matriz de confusión
-- [ ] Métricas por píxel en los recortes con máscara: IoU, F1, precisión, sensibilidad y diferencia entre el área de dosel detectada y la real. En el PNG exportado de CVAT, cualquier color distinto de negro es dosel
-- [ ] Métricas por separado en los recortes con `motivo = pasto`, que muestran si la U-Net corrige la confusión del NDVI con el pasto
-- [ ] Figuras de 6 a 8 recortes de prueba con cuatro paneles: ortofoto RGB, NDVI + Otsu, U-Net y máscara manual cuando exista
-- [ ] Tabla resumen en `resultados/metricas.csv`: método, partición, referencia (puntos o máscaras) y métricas
+- [x] Implementación del evaluador y prueba de agregación/figuras con los 25 recortes, 601 puntos y 25 máscaras
+- [x] Predicción real de NDVI + Otsu, NDVI con umbral 0,29 y U-Net en los 25 recortes de prueba
+- [x] Métricas en los 601 puntos de prueba seguros (109 dosel, 492 no dosel): exactitud, precisión, sensibilidad, F1, IoU, kappa y matriz de confusión
+- [x] Métricas por píxel en las 25 máscaras: IoU, F1, precisión, sensibilidad y diferencia entre el área de dosel detectada y la real
+- [x] Se verificó el subgrupo `motivo = pasto`; no existe en la partición de prueba, por lo que no se reporta una métrica separada
+- [x] Figuras de 8 recortes de prueba con cuatro paneles: ortofoto RGB, NDVI + Otsu, U-Net y máscara manual
+- [x] Tabla resumen en `resultados/metricas.csv`: método, partición, referencia (puntos o máscaras) y métricas
 
 ### 9. Mapa de la ciudad
 **Requiere:** `datos/orto32/`, `modelos/unet_dosel.pt` y `resultados/umbral_ndvi.txt`. Se ejecutará localmente; el tiempo dependerá del hardware disponible.
 **Produce:** `codigo/mapa_ciudad.py`, `resultados/dosel/`, `resultados/dosel_por_comuna.csv`, `resultados/figuras/mapa_dosel.png`.
 
-- [ ] Predicción de la U-Net por ventanas de 512 × 512 en cada mosaico de 2000 × 2000 (inicios en 0, 512, 1024 y 1488 en cada eje), con la misma normalización del entrenamiento
-- [ ] NDVI + Otsu en los mismos mosaicos
-- [ ] Un GeoTIFF por mosaico en `resultados/dosel/`, uint8 con 2 bandas (U-Net y NDVI): 1 dosel, 0 no dosel, 255 sin datos (las cuatro bandas en 0). Se copia el `transform` y el `crs` del mosaico original
-- [ ] Porcentaje de dosel por comuna: rasterizar `comunas.geojson` sobre cada mosaico (`rasterio.features.rasterize`, solo códigos de comuna menores que 50) y dividir los píxeles de dosel por los píxeles válidos. Cada píxel mide 0,1024 m²
-- [ ] Validación con el inventario: porcentaje de árboles de `arboles_medellin_urbano.csv` cuyo píxel, en una ventana de 3 × 3 (≈ 1 m), cae en dosel, para la ciudad y por comuna. Se compara U-Net contra NDVI
-- [ ] `resultados/dosel_por_comuna.csv` con comuna, nombre, área en km², % de dosel con U-Net, % de vegetación con NDVI, número de árboles del inventario y % de árboles sobre dosel
-- [ ] Mapa general: mosaicos reducidos 1:10 y ubicados según `indice_mosaicos.csv`, con U-Net y NDVI lado a lado
+- [x] Implementación y prueba sintética de extremo a extremo de inferencia, GeoTIFF, métricas por comuna e inventario y figuras
+- [x] Predicción de la U-Net por ventanas de 512 × 512 en cada mosaico de 2000 × 2000 (inicios en 0, 512, 1024 y 1488 en cada eje), con la misma normalización del entrenamiento
+- [x] NDVI + Otsu en los mismos mosaicos
+- [x] Un GeoTIFF por mosaico en `resultados/dosel/`, uint8 con 2 bandas (U-Net y NDVI): 1 dosel, 0 no dosel, 255 sin datos (las cuatro bandas en 0). Se copia el `transform` y el `crs` del mosaico original
+- [x] Porcentaje de dosel por comuna: rasterizar `comunas.geojson` sobre cada mosaico (`rasterio.features.rasterize`, solo códigos de comuna menores que 50) y dividir los píxeles de dosel por los píxeles válidos. Cada píxel mide 0,1024 m²
+- [x] Validación con el inventario: porcentaje de árboles de `arboles_medellin_urbano.csv` cuyo píxel, en una ventana de 3 × 3 (≈ 1 m), cae en dosel, para la ciudad y por comuna. Se compara U-Net contra NDVI
+- [x] `resultados/dosel_por_comuna.csv` con comuna, nombre, área en km², % de dosel con U-Net, % de vegetación con NDVI, número de árboles del inventario y % de árboles sobre dosel
+- [x] Mapa general: mosaicos reducidos 1:10 y ubicados según `indice_mosaicos.csv`, con U-Net y NDVI lado a lado
 
 ### 10. Informe y presentación
 **Requiere:** salidas de las etapas 6 a 9 y los documentos de `docs/`.  

@@ -1,0 +1,7 @@
+metodo,particion,grupo,referencia,n,exactitud,precision,sensibilidad,F1,IoU,kappa,TN,FP,FN,TP
+NDVI_Otsu,prueba,prueba,puntos,601,0.9068,0.6667,0.9725,0.791,0.6543,0.7337,439,53,3,106
+NDVI_0.29,prueba,prueba,puntos,601,0.9118,0.6795,0.9725,0.8,0.6667,0.7457,442,50,3,106
+U-Net,prueba,prueba,puntos,601,0.9334,0.7717,0.8991,0.8305,0.7101,0.7894,463,29,11,98
+NDVI_Otsu,prueba,todos_con_mascara,mascaras,6553599,0.8693,0.5711,0.9285,0.7072,0.547,0.6291,4662408,777061,79645,1034485
+NDVI_0.29,prueba,todos_con_mascara,mascaras,6553599,0.8755,0.5859,0.9129,0.7137,0.5549,0.6389,4720570,718899,97051,1017079
+U-Net,prueba,todos_con_mascara,mascaras,6553599,0.9081,0.6687,0.9109,0.7712,0.6277,0.7154,4936618,502851,99221,1014909
